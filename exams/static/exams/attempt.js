@@ -1,0 +1,242 @@
+export function initExamAttempt(shell, fullscreen) {
+  const content = shell.querySelector('[data-exam-content]');
+  const preview = content.dataset.preview === 'true';
+  const form = content.querySelector('#answers');
+  const status = content.querySelector('#save-status');
+  const warning = content.querySelector('#visibility-warning');
+  const mapLinks = content.querySelectorAll('.question-grid a');
+  let saveTimer;
+  let leavingExam = false;
+
+  function updateChoiceLimits() {
+    for (const question of form.querySelectorAll('[data-max-choices]')) {
+      const boxes = [...question.querySelectorAll('input[type=checkbox]')];
+      const limit = Number(question.dataset.maxChoices);
+      const full = boxes.filter(box => box.checked).length >= limit;
+      boxes.forEach(box => { box.disabled = full && !box.checked; });
+    }
+  }
+
+  function hasAnswer(question) {
+    if (question.dataset.traceAnswer) {
+      return [...question.querySelectorAll('input[type=text], select, textarea')]
+        .some(element => element.value.trim());
+    }
+    const checks = [...question.querySelectorAll('input[type=checkbox]')];
+    if (checks.length) {
+      const selected = checks.filter(box => box.checked).length;
+      return question.dataset.exactChoices ? selected === Number(question.dataset.exactChoices) : selected > 0;
+    }
+    const parts = [...question.querySelectorAll('input[type=text], select')];
+    if (parts.length) return parts.every(element => element.value.trim());
+    return Boolean(question.querySelector('input[type=radio]:checked') || question.querySelector('textarea')?.value.trim());
+  }
+
+  function updateMap() {
+    let answered = 0;
+    for (const link of mapLinks) {
+      const question = content.querySelector(`#question-${link.dataset.question}`);
+      const filled = hasAnswer(question);
+      link.classList.toggle('answered', filled);
+      link.setAttribute('aria-label', `Question ${link.textContent}, ${filled ? 'answered' : 'unanswered'}`);
+      if (filled) answered++;
+    }
+    content.querySelector('#answered-count').textContent = answered;
+  }
+
+  function scheduleSave(event) {
+    if (event.target.matches('select') && event.target.value) {
+      event.target.closest('.question').querySelectorAll('select').forEach(other => {
+        if (other !== event.target && other.value === event.target.value) other.value = '';
+      });
+    }
+    updateChoiceLimits();
+    updateMap();
+    if (preview) return;
+    clearTimeout(saveTimer);
+    status.textContent = 'Saving…';
+    saveTimer = setTimeout(async () => {
+      try {
+        const response = await fetch(form.dataset.saveUrl, {method: 'POST', body: new FormData(form)});
+        if (response.status === 409) {
+          leavingExam = true;
+          location.replace(form.dataset.resultUrl);
+          return;
+        }
+        status.textContent = response.ok ? 'Answers saved.' : 'Could not save. Submitting will send your current answers.';
+      } catch {
+        status.textContent = 'Connection lost. Submitting will send your current answers.';
+      }
+    }, 700);
+  }
+
+  updateChoiceLimits();
+  updateMap();
+  form.addEventListener('input', scheduleSave);
+  form.addEventListener('change', scheduleSave);
+  form.addEventListener('submit', event => {
+    if (preview || !fullscreen.isActive()) {
+      event.preventDefault();
+      return;
+    }
+    const incomplete = [...form.querySelectorAll('[data-exact-choices]')].find(question => {
+      const selected = question.querySelectorAll('input[type=checkbox]:checked').length;
+      return selected > 0 && selected < Number(question.dataset.exactChoices);
+    });
+    if (incomplete) {
+      event.preventDefault();
+      const number = incomplete.querySelector('h2').textContent;
+      status.textContent = `${number}: select exactly ${incomplete.dataset.exactChoices} options or clear the answer.`;
+      incomplete.scrollIntoView({behavior: 'smooth', block: 'center'});
+      return;
+    }
+    leavingExam = true;
+    if (!confirm('Submit the exam? You cannot change your answers afterward.')) {
+      leavingExam = false;
+      event.preventDefault();
+    }
+  });
+
+  function trackExamFocus() {
+    const url = form.dataset.visibilityUrl;
+    const touchPrimary = window.matchMedia('(pointer: coarse)');
+    const storageKey = `exam-focus:${form.elements.attempt_id.value}`;
+    const pendingReturns = new Set();
+    let awayId = null;
+    let reporting = false;
+    let hasEnteredFullscreen = fullscreen.startedInFullscreen || fullscreen.isActive();
+
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey));
+      awayId = saved?.awayId ?? null;
+      saved?.returns?.forEach(id => pendingReturns.add(id));
+    } catch {
+      // Storage can be unavailable. Tracking still works within the current page.
+    }
+    function saveTrackingState() {
+      try {
+        if (awayId || pendingReturns.size) {
+          sessionStorage.setItem(storageKey, JSON.stringify({awayId, returns: [...pendingReturns]}));
+        } else {
+          sessionStorage.removeItem(storageKey);
+        }
+      } catch {
+        // Retain the in-memory state if storage is unavailable.
+      }
+    }
+    function eventData(action, id) {
+      const data = new FormData();
+      data.append('csrfmiddlewaretoken', form.elements.csrfmiddlewaretoken.value);
+      data.append('attempt_id', form.elements.attempt_id.value);
+      data.append('action', action);
+      data.append('event_id', id);
+      return data;
+    }
+    function markAway() {
+      if (!hasEnteredFullscreen || leavingExam || awayId) return;
+      awayId = crypto.randomUUID();
+      saveTrackingState();
+      const body = eventData('hidden', awayId);
+      try {
+        if (navigator.sendBeacon?.(url, body)) return;
+      } catch {
+        // Try keepalive fetch when the browser rejects a beacon.
+      }
+      fetch(url, {method: 'POST', body, keepalive: true}).catch(() => {});
+    }
+    async function reportReturns() {
+      if (reporting || !pendingReturns.size) return;
+      reporting = true;
+      try {
+        for (const id of pendingReturns) {
+          const response = await fetch(url, {method: 'POST', body: eventData('returned', id), keepalive: true});
+          if (response.status === 409) {
+            pendingReturns.clear();
+            saveTrackingState();
+            return;
+          }
+          if (!response.ok) throw Error('Not saved');
+          const {count} = await response.json();
+          pendingReturns.delete(id);
+          saveTrackingState();
+          warning.textContent = `You left the exam screen. This event was recorded. Total: ${count}.`;
+          warning.hidden = false;
+        }
+      } catch {
+        warning.textContent = 'You left the exam screen. The event could not be confirmed yet.';
+        warning.hidden = false;
+      } finally {
+        reporting = false;
+      }
+    }
+    function markReturn() {
+      if (leavingExam || !fullscreen.isActive() || document.hidden ||
+          (!touchPrimary.matches && !document.hasFocus())) return;
+      if (awayId) {
+        pendingReturns.add(awayId);
+        awayId = null;
+        saveTrackingState();
+      }
+      reportReturns();
+    }
+    fullscreen.onChange(active => {
+      if (active) {
+        hasEnteredFullscreen = true;
+        markReturn();
+      } else {
+        markAway();
+      }
+    });
+    // A touch keyboard can blur a visible page. Touch-first devices use lifecycle events instead.
+    window.addEventListener('blur', () => {
+      if (!touchPrimary.matches) markAway();
+    });
+    window.addEventListener('focus', markReturn);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) markAway();
+      else markReturn();
+    });
+    window.addEventListener('pagehide', markAway);
+    window.addEventListener('pageshow', markReturn);
+    document.addEventListener('freeze', markAway);
+    document.addEventListener('resume', markReturn);
+    window.addEventListener('online', markReturn);
+    if (fullscreen.isActive()) markReturn();
+    else markAway();
+  }
+  if (!preview) {
+    trackExamFocus();
+    const questions = [...form.querySelectorAll('.question')];
+    document.addEventListener('copy', event => {
+      if (event.target.matches?.('input[type="text"], textarea')) return;
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed) return;
+      for (let index = 0; index < selection.rangeCount; index++) {
+        const range = selection.getRangeAt(index);
+        if (questions.some(question => range.intersectsNode(question))) {
+          event.preventDefault();
+          return;
+        }
+      }
+    });
+  }
+  const countdown = content.querySelector('#countdown');
+  if (countdown) {
+    const deadline = Date.now() + Number(countdown.dataset.remaining) * 1000;
+    const pad = value => String(value).padStart(2, '0');
+    function tick() {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      const hours = Math.floor(left / 3600);
+      const minutes = Math.floor(left % 3600 / 60);
+      const seconds = left % 60;
+      countdown.textContent = (hours ? `${pad(hours)}:` : '') + `${pad(minutes)}:${pad(seconds)}`;
+      if (left === 0) {
+        leavingExam = true;
+        status.textContent = 'Time is up. Saved answers have been submitted.';
+        location.replace(form.dataset.resultUrl);
+      }
+    }
+    tick();
+    setInterval(tick, 1000);
+  }
+}

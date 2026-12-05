@@ -1,9 +1,19 @@
-{% extends "exams/base.html" %}{% block content %}
+{% extends "exams/base.html" %}{% load static %}
+{% block extra_head %}<script type="module" src="{% static 'exams/exam-fullscreen.js' %}"></script>{% endblock %}
+{% block content %}
+<section data-exam-setup>
 <h1>{{ invitation.exam.title }}</h1><p>{{ invitation.student.name }} · {{ invitation.exam.subject }} · {{ invitation.exam.get_grade_display }} · {{ invitation.exam.assessment_style }} format</p>
-<p>{{ invitation.exam.question_count }} question{{ invitation.exam.question_count|pluralize }}, {{ invitation.exam.total_points }} points, {{ invitation.exam.duration_minutes }} minutes. The timer starts when you select “Start exam”. You can return using the same code; contact the person who issued it about another attempt.</p>
+<p>{{ invitation.exam.question_count }} question{{ invitation.exam.question_count|pluralize }}, {{ invitation.exam.total_points }} points, {{ invitation.exam.duration_minutes }} minutes. The timer starts after you enter full screen. If you leave full screen, the questions are hidden and the exit is recorded.</p>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if expired %}<p class="error">The start deadline has passed.</p>
-{% elif invitation.variant_status == "ready" %}<form method="post">{% csrf_token %}<button type="submit">Start exam</button></form>
+{% elif invitation.variant_status == "ready" %}
+  <form method="post" action="{% url 'exam_session' %}" data-exam-start>
+    {% csrf_token %}
+    <button type="submit" disabled>Start exam in full screen</button>
+  </form>
+  <p class="error" data-exam-start-message role="alert"></p>
+  <noscript><p>Enable JavaScript to start the exam.</p></noscript>
 {% elif invitation.variant_status == "error" %}<p>Your question set could not be prepared. Ask the person who issued your code to retry generation.</p>
 {% else %}<p>Your question set is being prepared. Refresh this page shortly.</p><meta http-equiv="refresh" content="10">{% endif %}
+</section>
 {% endblock %}

@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.test import SimpleTestCase
 
 from .admin import GradeAppealAdmin
@@ -53,7 +54,9 @@ class TraceQuestionUiTests(SimpleTestCase):
         self.assertNotIn('name="q_42"', html)
         self.assertNotIn("Tables above are read-only", html)
         self.assertIn(".trace-answer-table tbody tr{display:grid", html)
-        self.assertIn("question.dataset.traceAnswer?", html)
+        module_url = static("exams/exam-fullscreen.js")
+        self.assertIn(f'<script type="module" src="{module_url}"></script>', html)
+        self.assertNotIn("data-fullscreen-gate", html)
 
     def test_result_displays_filled_table_and_legacy_stays_plain_text(self):
         item = {"question": self.question, "answer": "readable text", "trace_answer": ANSWER,

@@ -455,7 +455,8 @@ class ExamFlowTests(TestCase):
         page = self.client.get("/exam/")
         self.assertContains(page, "Question map")
         self.assertContains(page, f'href="#question-{question.pk}"')
-        self.assertContains(page, "The exam page lost focus or was hidden. This event was recorded.")
+        self.assertContains(page, "data-fullscreen-gate")
+        self.assertContains(page, 'data-visibility-url="/exam/visibility/"')
         url = "/exam/visibility/"
         event_id = str(uuid.uuid4())
         self.assertEqual(self.client.post(url, {"action": "hidden", "event_id": "bad"}).status_code, 400)

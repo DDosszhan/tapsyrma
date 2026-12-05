@@ -1,6 +1,6 @@
-{% extends "exams/base.html" %}{% load exam_tags %}
+{% extends "exams/base.html" %}{% load exam_tags static %}
 {% block main_class %}exam-page{% endblock %}
-{% block extra_head %}<style>
+{% block extra_head %}<style id="exam-attempt-style">
 .exam-heading{margin-bottom:22px}.exam-heading h1{margin:0 0 8px}.exam-heading p{margin:0}
 .exam-questions .question h2{margin:0 0 16px;font-size:1.2em}.exam-questions .question p{margin:0 0 16px}
 .question-stem{white-space:pre-wrap}
@@ -71,17 +71,21 @@ pre.question-table-scroll,.question-code{white-space:pre}
 .exam-reference summary:focus-visible{outline:3px solid #86aaff;outline-offset:2px}
 .exam-reference-content{position:absolute;right:0;top:calc(100% + 8px);box-sizing:border-box;width:min(600px,100%);max-height:70vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:white;border:1px solid #d6dfe9;border-radius:10px;padding:16px;box-shadow:0 5px 24px #17203326;font-weight:400}
 @media(max-width:600px){.exam-toolbar .exam-timer{font-size:.95rem}.exam-reference summary{font-size:.9rem;padding:8px}}
-</style>{% endblock %}
+[data-exam-questions][hidden],[data-exam-reference][hidden]{display:none}
+</style><script type="module" src="{% static 'exams/exam-fullscreen.js' %}"></script>{% endblock %}
 {% block content %}
+<div data-exam-shell>
+{% if not preview %}{% include "exams/fullscreen_gate.html" %}{% endif %}
+<div data-exam-content data-preview="{{ preview|yesno:'true,false' }}">
 <header class="exam-heading"><h1>{{ attempt.invitation.exam.title }}</h1><p class="muted">{{ attempt.invitation.student.name }} · {{ attempt.invitation.exam.total_points }} points</p></header>
-{% if attempt.invitation.exam.student_instructions %}<p class="exam-student-instructions">{{ attempt.invitation.exam.student_instructions }}</p>{% endif %}
+{% if attempt.invitation.exam.student_instructions %}<p class="exam-student-instructions" data-exam-reference{% if not preview %} hidden{% endif %}>{{ attempt.invitation.exam.student_instructions }}</p>{% endif %}
 {% if preview %}<p class="visibility-warning">Student preview. Answers are not saved.</p>{% endif %}
 {% if attempt.invitation.exam.reference_text %}<div class="exam-toolbar">{% endif %}
 {% if preview %}<p class="score exam-timer">Time limit: {{ attempt.invitation.exam.duration_minutes }} minutes (preview)</p>{% elif attempt.deadline_at %}<p class="score exam-timer" role="timer">Time remaining: <span id="countdown" data-remaining="{{ remaining_seconds }}">{{ remaining_seconds }} s</span></p>{% endif %}
-{% if attempt.invitation.exam.reference_text %}<details class="exam-reference"><summary aria-label="Instruction reference">Reference</summary><div class="exam-reference-content">{{ attempt.invitation.exam.reference_text }}</div></details></div>{% endif %}
+{% if attempt.invitation.exam.reference_text %}<details class="exam-reference" data-exam-reference{% if not preview %} hidden{% endif %}><summary aria-label="Instruction reference">Reference</summary><div class="exam-reference-content">{{ attempt.invitation.exam.reference_text }}</div></details></div>{% endif %}
 <p id="visibility-warning" class="visibility-warning" role="alert" hidden></p>
-<div class="exam-layout">
-{% if preview %}<div id="answers" class="exam-questions">{% else %}<form id="answers" class="exam-questions live-exam" method="post" action="{% url 'exam_submit' %}" data-result-url="{% url 'exam_result_history' attempt.pk %}">{% csrf_token %}
+<div class="exam-layout" data-exam-questions{% if not preview %} hidden{% endif %}>
+{% if preview %}<div id="answers" class="exam-questions">{% else %}<form id="answers" class="exam-questions live-exam" method="post" action="{% url 'exam_submit' %}" data-result-url="{% url 'exam_result_history' attempt.pk %}" data-save-url="{% url 'exam_save' %}" data-visibility-url="{% url 'exam_visibility' %}">{% csrf_token %}
 <input type="hidden" name="attempt_id" value="{{ attempt.pk }}">{% endif %}
 {% for q in questions %}<section class="question" id="question-{{ q.id }}" data-question="{{ q.id }}" {% if q.kind == "multiselect" %}data-max-choices="{{ q.points }}"{% if q.interaction.selection_rule == "exact_correct_only" %} data-exact-choices="{{ q.points }}"{% endif %}{% endif %}{% if q.kind == "open" and q.interaction.response_layout == "trace_table_v1" %} data-trace-answer="1"{% endif %} tabindex="-1"><span class="points">{{ q.points }} point{{ q.points|pluralize }}</span>
 <h2>Question {{ forloop.counter }}</h2>
@@ -109,189 +113,6 @@ pre.question-table-scroll,.question-code{white-space:pre}
 <div class="question-grid">{% for q in questions %}<a href="#question-{{ q.id }}" data-question="{{ q.id }}" aria-label="Question {{ forloop.counter }}, unanswered">{{ forloop.counter }}</a>{% endfor %}</div>
 <div class="map-legend"><span><i></i>Unanswered</span><span><i class="done"></i>Answered</span></div></aside>
 </div>
-<script>
-const form=document.getElementById('answers'),status=document.getElementById('save-status'),preview={{ preview|yesno:"true,false" }};let saveTimer,leavingExam=false;
-const warning=document.getElementById('visibility-warning'),mapLinks=[...document.querySelectorAll('.question-grid a')];
-function updateChoiceLimits(){
-  for(const question of form.querySelectorAll('[data-max-choices]')){
-    const boxes=[...question.querySelectorAll('input[type=checkbox]')];
-    const limit=Number(question.dataset.maxChoices);
-    const full=boxes.filter(box=>box.checked).length>=limit;
-    boxes.forEach(box=>{box.disabled=full&&!box.checked});
-  }
-}
-function updateMap(){
-  let answered=0;
-  for(const link of mapLinks){
-    const question=document.getElementById('question-'+link.dataset.question);
-    const parts=[...question.querySelectorAll('input[type=text],select')];
-    const checks=[...question.querySelectorAll('input[type=checkbox]')];
-    const filled=question.dataset.traceAnswer? [...question.querySelectorAll('input[type=text],select,textarea')].some(element=>element.value.trim()):checks.length?(question.dataset.exactChoices?checks.filter(element=>element.checked).length===Number(question.dataset.exactChoices):checks.some(element=>element.checked)):parts.length?parts.every(element=>element.value.trim()):!!(question.querySelector('input[type=radio]:checked')||question.querySelector('textarea')?.value.trim());
-    link.classList.toggle('answered',filled);
-    link.setAttribute('aria-label',`Question ${link.textContent}, ${filled?'answered':'unanswered'}`);
-    if(filled)answered++;
-  }
-  document.getElementById('answered-count').textContent=answered;
-}
-updateChoiceLimits();updateMap();
-function scheduleSave(event){
-  if(event.target.matches('select')&&event.target.value){
-    event.target.closest('.question').querySelectorAll('select').forEach(other=>{
-      if(other!==event.target&&other.value===event.target.value)other.value='';
-    });
-  }
-  updateChoiceLimits();updateMap();if(preview)return;clearTimeout(saveTimer);status.textContent='Saving…';saveTimer=setTimeout(async()=>{try{const r=await fetch('{% url "exam_save" %}',{method:'POST',body:new FormData(form)});if(r.status===409){leavingExam=true;location.replace(form.dataset.resultUrl);return}status.textContent=r.ok?'Answers saved.':'Could not save. Submitting will send your current answers.'}catch{status.textContent='Connection lost. Submitting will send your current answers.'}},700)
-}
-form.addEventListener('input',scheduleSave);form.addEventListener('change',scheduleSave);
-form.addEventListener('submit',event=>{
-  if(preview){event.preventDefault();return}
-  const incomplete=[...form.querySelectorAll('[data-exact-choices]')].find(question=>{
-    const selected=question.querySelectorAll('input[type=checkbox]:checked').length;
-    return selected>0&&selected<Number(question.dataset.exactChoices);
-  });
-  if(incomplete){
-    event.preventDefault();
-    const number=incomplete.querySelector('h2').textContent;
-    status.textContent=`${number}: select exactly ${incomplete.dataset.exactChoices} options or clear the answer.`;
-    incomplete.scrollIntoView({behavior:'smooth',block:'center'});
-    return;
-  }
-  leavingExam=true;
-  if(!confirm('Submit the exam? You cannot change your answers afterward.')){
-    leavingExam=false;
-    event.preventDefault();
-  }
-});
-
-function trackExamFocus() {
-  const url = '{% url "exam_visibility" %}';
-  const touchPrimary = window.matchMedia('(pointer: coarse)');
-  const storageKey = `exam-focus:${form.elements.attempt_id.value}`;
-  const pendingReturns = new Set();
-  let awayId = null;
-  let reporting = false;
-
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(storageKey));
-    awayId = saved?.awayId ?? null;
-    saved?.returns?.forEach(id => pendingReturns.add(id));
-  } catch {
-    // Storage can be unavailable. Tracking still works within the current page.
-  }
-
-  function saveTrackingState() {
-    try {
-      if (awayId || pendingReturns.size) {
-        sessionStorage.setItem(storageKey, JSON.stringify({awayId, returns: [...pendingReturns]}));
-      } else {
-        sessionStorage.removeItem(storageKey);
-      }
-    } catch {
-      // Retain the in-memory state if storage is unavailable.
-    }
-  }
-
-  function eventData(action, id) {
-    const data = new FormData();
-    data.append('csrfmiddlewaretoken', form.elements.csrfmiddlewaretoken.value);
-    data.append('attempt_id', form.elements.attempt_id.value);
-    data.append('action', action);
-    data.append('event_id', id);
-    return data;
-  }
-
-  function markAway() {
-    if (leavingExam || awayId) return;
-    awayId = crypto.randomUUID();
-    saveTrackingState();
-    const body = eventData('hidden', awayId);
-    try {
-      if (navigator.sendBeacon?.(url, body)) return;
-    } catch {
-      // Try keepalive fetch when the browser rejects a beacon.
-    }
-    fetch(url, {method: 'POST', body, keepalive: true}).catch(() => {});
-  }
-
-  async function reportReturns() {
-    if (reporting || !pendingReturns.size) return;
-    reporting = true;
-    try {
-      for (const id of pendingReturns) {
-        const response = await fetch(url, {method: 'POST', body: eventData('returned', id), keepalive: true});
-        if (response.status === 409) {
-          pendingReturns.clear();
-          saveTrackingState();
-          return;
-        }
-        if (!response.ok) throw Error('Not saved');
-        const {count} = await response.json();
-        pendingReturns.delete(id);
-        saveTrackingState();
-        warning.textContent = `The exam page lost focus or was hidden. This event was recorded. Total: ${count}.`;
-        warning.hidden = false;
-      }
-    } catch {
-      warning.textContent = 'The exam page lost focus or was hidden. The event could not be confirmed yet.';
-      warning.hidden = false;
-    } finally {
-      reporting = false;
-    }
-  }
-
-  function markReturn() {
-    if (leavingExam || document.hidden || (!touchPrimary.matches && !document.hasFocus())) return;
-    if (awayId) {
-      pendingReturns.add(awayId);
-      awayId = null;
-      saveTrackingState();
-    }
-    reportReturns();
-  }
-
-  // A touch keyboard can blur a visible page. Touch-first devices use lifecycle events instead.
-  window.addEventListener('blur', () => {
-    if (!touchPrimary.matches) markAway();
-  });
-  window.addEventListener('focus', markReturn);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) markAway();
-    else markReturn();
-  });
-  window.addEventListener('pagehide', markAway);
-  window.addEventListener('pageshow', markReturn);
-  document.addEventListener('freeze', markAway);
-  document.addEventListener('resume', markReturn);
-  window.addEventListener('online', markReturn);
-  markReturn();
-}
-
-if (!preview) {
-  trackExamFocus();
-  const questions = [...form.querySelectorAll('.question')];
-  document.addEventListener('copy', event => {
-    if (event.target.matches?.('input[type="text"], textarea')) return;
-    const selection = window.getSelection();
-    if (!selection || selection.isCollapsed) return;
-    for (let index = 0; index < selection.rangeCount; index++) {
-      const range = selection.getRangeAt(index);
-      if (questions.some(question => range.intersectsNode(question))) {
-        event.preventDefault();
-        return;
-      }
-    }
-  });
-}
-const countdown=document.getElementById('countdown');
-if(countdown){
-  const deadline=Date.now()+Number(countdown.dataset.remaining)*1000;
-  function tick(){
-    const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));
-    const hours=Math.floor(left/3600),minutes=Math.floor(left%3600/60),seconds=left%60;
-    countdown.textContent=(hours?String(hours).padStart(2,'0')+':':'')+String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
-    if(left===0){leavingExam=true;status.textContent='Time is up. Saved answers have been submitted.';location.replace(form.dataset.resultUrl)}
-  }
-  tick();setInterval(tick,1000);
-}
-</script>
+</div>
+</div>
 {% endblock %}
