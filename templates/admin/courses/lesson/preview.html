@@ -1,0 +1,39 @@
+{% extends "courses/base.html" %}
+{% load course_content %}
+{% block content %}
+<div class="course-breadcrumb">
+  <a href="{% url 'admin:courses_lesson_change' lesson.pk %}">Back to administration</a>
+  {% if can_preview_section %}
+  <span aria-hidden="true">›</span>
+  <a href="{% url 'admin:courses_section_preview' section.pk %}">{{ section.title }}</a>
+  {% endif %}
+</div>
+<article class="lesson-panel">
+  <span class="course-kicker">Lesson preview</span>
+  <h1>{{ lesson.title }}</h1>
+  {% if lesson.content %}
+  <div class="lesson-content">{{ lesson.content|render_lesson_content }}</div>
+  {% else %}
+  <p class="muted">Lesson content has not been added yet.</p>
+  {% endif %}
+  {% if can_preview_questions %}<div class="lesson-practice">
+    <h2>Practice</h2>
+    {% for question in questions %}
+    <section class="practice-question">
+      <div class="practice-heading">
+        <strong>Question {{ question.position }}</strong>
+        <span>{{ question.get_kind_display }} · {{ question.points }} point{{ question.points|pluralize }}</span>
+      </div>
+      <div class="practice-prompt">{{ question.prompt|linebreaks }}</div>
+      {% if question.kind == 'mcq' %}
+      <ol>
+        {% for option in question.options %}<li>{{ option }}</li>{% endfor %}
+      </ol>
+      {% endif %}
+    </section>
+    {% empty %}
+    <p>No practice questions have been added to this lesson yet.</p>
+    {% endfor %}
+  </div>{% endif %}
+</article>
+{% endblock %}

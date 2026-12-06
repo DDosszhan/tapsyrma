@@ -1,5 +1,5 @@
 {% extends "courses/base.html" %}{% block content %}
-<div class="course-breadcrumb"><a href="{% url 'course_list' %}">My courses</a><span>›</span><span>{{ course.title }}</span></div>
+<nav class="course-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'course_list' %}">My courses</a><span aria-hidden="true">›</span><span aria-current="page">{{ course.title }}</span></nav>
 <header class="course-header"><span class="course-kicker">{{ course.subject }} · Grade {{ course.grade }}</span><h1>{{ course.title }}</h1>
 {% if course.description %}<p>{{ course.description|linebreaksbr }}</p>{% endif %}</header>
 <h2>Sections</h2>

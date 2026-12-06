@@ -31,9 +31,10 @@ class Course(models.Model):
 
     @classmethod
     def for_student_with_progress(cls, student):
+        visible_section = Section.publication_filter("sections__")
         return cls.objects.filter(published=True, grade=student.grade).annotate(
-            lesson_count=models.Count("sections__lessons", distinct=True),
-            opened_count=models.Count("sections__lessons__progress", filter=models.Q(
+            lesson_count=models.Count("sections__lessons", filter=visible_section, distinct=True),
+            opened_count=models.Count("sections__lessons__progress", filter=visible_section & models.Q(
                 sections__lessons__progress__student=student), distinct=True),
         )
 
@@ -47,6 +48,8 @@ class Section(models.Model):
     position = models.PositiveSmallIntegerField("Order", default=1)
     title = models.CharField("Title", max_length=200)
     description = models.TextField("Description", blank=True)
+    published = models.BooleanField("Chapter published", default=False,
+                                    help_text="Topics and lessons inherit publication from their chapter.")
 
     class Meta:
         verbose_name = "Section"
@@ -65,6 +68,12 @@ class Section(models.Model):
 
     def __str__(self):
         return f"{self.course.title} · {self.title}"
+
+    @staticmethod
+    def publication_filter(prefix=""):
+        """Match published chapters and topics belonging to published chapters."""
+        return (models.Q(**{f"{prefix}parent__isnull": True, f"{prefix}published": True})
+                | models.Q(**{f"{prefix}parent__published": True}))
 
     def clean(self):
         errors = {}
@@ -187,11 +196,9 @@ class LessonQuestion(models.Model):
                     self.marking_rows()
                 except ValidationError as exc:
                     errors["grading_criterion"] = exc.messages[0]
-            if self.student_guidance.strip():
-                try:
-                    self.student_marking_rows()
-                except ValidationError as exc:
-                    errors["student_guidance"] = exc.messages[0]
+        hints = self._student_hint_lines()
+        if hints and "grading_criterion" not in errors and len(hints) != len(self.marking_rows()):
+            errors["student_guidance"] = "Add one student hint for each marking criterion."
         if errors:
             raise ValidationError(errors)
 
@@ -213,12 +220,15 @@ class LessonQuestion(models.Model):
             raise ValidationError("Criterion marks must add up to the question points.")
         return rows
 
+    def _student_hint_lines(self):
+        return [line.strip() for line in (self.student_guidance or "").splitlines() if line.strip()]
+
     def student_marking_rows(self):
         """Safe display labels never fall back to private answer-bearing criteria."""
         rows = self.marking_rows()
-        hints = [line.strip() for line in self.student_guidance.splitlines() if line.strip()]
-        if hints and len(hints) != len(rows):
-            raise ValidationError("Add one student hint for each marking criterion.")
+        hints = self._student_hint_lines()
+        if len(hints) != len(rows):
+            hints = []
         if self.kind != self.Kind.OPEN and not hints:
             return rows
         return [{"criterion": hints[index] if hints else f"Marking point {index + 1}",
@@ -245,6 +255,8 @@ class LessonQuestion(models.Model):
 
 
 class LessonAnswer(models.Model):
+    TEACHER_REVIEWED = "Reviewed by teacher."
+
     class Status(models.TextChoices):
         PENDING = "pending", "Awaiting grading"
         GRADING = "grading", "Being graded"
@@ -287,7 +299,14 @@ class LessonAnswer(models.Model):
         return f"{self.student} · {self.question}"
 
     @property
+    def reviewed_by_teacher(self):
+        return self.review_reason == self.TEACHER_REVIEWED
+
+    @property
     def can_retry(self):
-        return self.status in (self.Status.CORRECT, self.Status.INCORRECT, self.Status.ERROR) and (
-            self.explanation_status not in (self.ExplanationStatus.PENDING, self.ExplanationStatus.GENERATING)
+        if self.status not in (self.Status.CORRECT, self.Status.INCORRECT, self.Status.ERROR):
+            return False
+        waiting_for_explanation = self.explanation_status in (
+            self.ExplanationStatus.PENDING, self.ExplanationStatus.GENERATING,
         )
+        return not waiting_for_explanation or self.question.kind != LessonQuestion.Kind.OPEN

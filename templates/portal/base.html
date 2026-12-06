@@ -18,7 +18,7 @@
           <nav class="portal-nav" aria-label="Main navigation">
             <a href="{% url 'enter' %}"{% if current == "enter" %} aria-current="page"{% endif %}>Home</a>
             {% if request.user.student_profile %}
-              <a href="{% url 'course_list' %}"{% if current == "course_list" %} aria-current="page"{% endif %}>My courses</a>
+              <a href="{% url 'course_list' %}"{% if current == "course_list" %} aria-current="page"{% elif current == "course_detail" or current == "section_detail" or current == "lesson_detail" %} aria-current="location"{% endif %}>My courses</a>
               <a href="{% url 'history' %}"{% if current == "history" %} aria-current="page"{% elif current == "exam_result" or current == "exam_result_history" %} aria-current="location"{% endif %}>My work</a>
               {% if request.user.is_staff %}<a href="{% url 'admin:index' %}">Administration</a>{% endif %}
             {% endif %}

@@ -1,0 +1,27 @@
+{% extends "courses/base.html" %}
+{% block content %}
+<div class="course-breadcrumb">
+  <a href="{% url 'admin:courses_section_change' section.pk %}">Back to administration</a>
+</div>
+<header class="section-header">
+  <span class="course-kicker">Preview · {{ publication_status }}</span>
+  <h1>{{ section.title }}</h1>
+  {% if section.description %}<p>{{ section.description|linebreaksbr }}</p>{% endif %}
+</header>
+{% if topics %}
+<h2>Topics</h2>
+<ul>
+  {% for topic in topics %}
+  <li><a href="{% url 'admin:courses_section_preview' topic.pk %}">{{ topic.title }}</a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if lessons %}
+<h2>Lessons</h2>
+<ul>
+  {% for lesson in lessons %}
+  <li><a href="{% url 'admin:courses_lesson_preview' lesson.pk %}">{{ lesson.title }}</a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

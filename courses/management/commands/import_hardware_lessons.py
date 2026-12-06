@@ -90,6 +90,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--course-id", type=int, required=True, help="Existing course ID.")
         parser.add_argument("--apply", action="store_true", help="Save changes; otherwise preview only.")
+        parser.add_argument("--allow-live", action="store_true",
+                            help="Allow additions to a published chapter in a published course.")
 
     def handle(self, *args, **options):
         lessons = load_lessons()
@@ -110,6 +112,12 @@ class Command(BaseCommand):
                 if len(found) > 1 or found and found[0].parent_id not in (None, root.pk if root else None):
                     raise CommandError(f"Conflicting topic {title!r}; import refused.")
                 topics[title] = found[0] if found else None
+            flat_publication = {topic.published for topic in topics.values() if topic and topic.parent_id is None}
+            if root:
+                flat_publication.add(root.published)
+            if len(flat_publication) > 1:
+                raise CommandError("The existing sections have different publication states; reparenting refused.")
+            chapter_published = True in flat_publication
             for section in sections:
                 if (section.parent_id is None and section.position == ROOT_POSITION
                         and section is not root and section not in topics.values()):
@@ -128,21 +136,35 @@ class Command(BaseCommand):
                     "lessons": {item.title: item for item in existing},
                     "next_lesson": max((item.position for item in existing), default=0) + 1,
                 }
+            missing = []
             for data, content in lessons:
                 existing = states[data["section"]["title"]]["lessons"].get(data["lesson"]["title"])
-                if existing and not matches(existing, content, data["questions"]):
+                if not existing:
+                    missing.append((data, content))
+                elif not matches(existing, content, data["questions"]):
                     raise CommandError(f"Conflicting existing lesson {existing.title!r}; import refused.")
 
             moved = sum(topic is not None and (root is None or topic.parent_id != root.pk
                         or topic.position != position)
                         for position, topic in enumerate(topics.values(), 1))
+            adding_to_live = course.published and chapter_published and (
+                missing or any(topic is None for topic in topics.values())
+            )
+            if apply and adding_to_live and not options["allow_live"]:
+                raise CommandError("This chapter is visible to students; pass --allow-live with --apply to add to it.")
             if not apply:
                 self.stdout.write(f"Would place {len(SECTIONS)} topics under {ROOT_TITLE}; {moved} existing topic(s) would move.")
+                if root is None:
+                    state = "published" if chapter_published else "draft"
+                    self.stdout.write(f"The new chapter would be {state}.")
+                if adding_to_live:
+                    self.stdout.write("These additions would require --allow-live with --apply.")
             else:
                 if root is None:
                     temporary_root_position = max((section.position for section in sections
                                                    if section.parent_id is None), default=0) + 1
-                    root = Section(course=course, position=temporary_root_position, title=ROOT_TITLE)
+                    root = Section(course=course, position=temporary_root_position, title=ROOT_TITLE,
+                                   published=chapter_published)
                     root.full_clean()
                     root.save()
                 temporary_topic_position = max((section.position for section in sections), default=0) + len(SECTIONS) + 1
@@ -169,19 +191,13 @@ class Command(BaseCommand):
                     root.full_clean()
                     root.save(update_fields=["position"])
 
-            added = already = 0
-            for data, content in lessons:
+            for data, content in missing:
                 title = data["section"]["title"]
                 state = states[title]
                 lesson_title = data["lesson"]["title"]
                 questions = data["questions"]
-                existing = state["lessons"].get(lesson_title)
-                if existing:
-                    already += 1
-                    continue
                 position = state["next_lesson"]
                 state["next_lesson"] += 1
-                added += 1
                 if not apply:
                     self.stdout.write(f"Would add {title} / {position}: {lesson_title} ({len(questions)} questions)")
                     continue
@@ -193,9 +209,9 @@ class Command(BaseCommand):
                     question = LessonQuestion(lesson=lesson, **question_data)
                     question.full_clean()
                     question.save()
-                state["lessons"][lesson_title] = lesson
             if apply:
                 self.stdout.write(f"{len(SECTIONS)} topic(s) under {ROOT_TITLE}; {moved} existing topic(s) moved.")
             self.stdout.write(self.style.SUCCESS(
-                f"{added} lesson(s) {'imported' if apply else 'would be imported'}; {already} already imported."
+                f"{len(missing)} lesson(s) {'imported' if apply else 'would be imported'}; "
+                f"{len(lessons) - len(missing)} already imported."
             ))

@@ -37,6 +37,7 @@ class HardwareImportTests(TestCase):
         root = course.sections.get(title=ROOT_TITLE)
         self.assertIsNone(root.parent_id)
         self.assertEqual(root.position, 3)
+        self.assertFalse(root.published)
         self.assertEqual(list(root.subsections.values_list("position", "title")), list(enumerate(SECTIONS, 1)))
         section.refresh_from_db()
         self.assertEqual(section.parent_id, root.pk)
@@ -59,7 +60,8 @@ class HardwareImportTests(TestCase):
             "teacher@example.invalid", "teacher@example.invalid", "test-password"
         )
         course = Course.objects.create(
-            title="Existing IGCSE course", subject="Computer Science", grade=9, created_by=teacher
+            title="Existing IGCSE course", subject="Computer Science", grade=9, created_by=teacher,
+            published=True,
         )
         Section.objects.create(course=course, position=1, title="Existing chapter")
         call_command("import_hardware_lessons", course_id=course.pk, apply=True, stdout=StringIO())
@@ -85,8 +87,9 @@ class HardwareImportTests(TestCase):
         for position, topic in enumerate(topics, 2):
             topic.parent = None
             topic.position = position
+            topic.published = True
             topic.full_clean()
-            topic.save(update_fields=["parent", "position"])
+            topic.save(update_fields=["parent", "position", "published"])
         root.delete()
 
         preview = StringIO()
@@ -99,6 +102,7 @@ class HardwareImportTests(TestCase):
         self.assertIn("4 existing topic(s) moved", applied.getvalue())
         root = course.sections.get(title=ROOT_TITLE)
         self.assertEqual(root.position, 3)
+        self.assertTrue(root.published)
         self.assertEqual(list(root.subsections.order_by("position").values_list("pk", flat=True)), topic_ids)
         self.assertEqual(list(Lesson.objects.order_by("pk").values_list("pk", flat=True)), lesson_ids)
         self.assertEqual(list(LessonQuestion.objects.order_by("pk").values_list("pk", flat=True)), question_ids)

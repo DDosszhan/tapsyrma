@@ -1,0 +1,10 @@
+{
+  "course": {"grade": 9, "subject": "Computer Science"},
+  "chapter": {"title": "3. Hardware", "position": 3, "description": ""},
+  "topics": [
+    {"title": "3.1 Computer architecture", "position": 1, "description": ""},
+    {"title": "3.2 Input and output devices", "position": 2, "description": ""},
+    {"title": "3.3 Data storage", "position": 3, "description": ""},
+    {"title": "3.4 Network hardware", "position": 4, "description": ""}
+  ]
+}

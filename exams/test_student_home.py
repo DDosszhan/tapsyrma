@@ -215,7 +215,7 @@ class StudentHomeTests(TestCase):
         other_grade = Course.objects.create(title="Other grade", subject="Maths", grade=10,
                                             published=True, created_by=self.teacher)
         draft = Course.objects.create(title="Draft course", subject="Maths", grade=9, created_by=self.teacher)
-        section = Section.objects.create(course=course, title="Geometry")
+        section = Section.objects.create(course=course, title="Geometry", published=True)
         first = Lesson.objects.create(section=section, position=1, title="Lines")
         second = Lesson.objects.create(section=section, position=2, title="Angles")
         LessonProgress.objects.create(lesson=first, student=self.student)

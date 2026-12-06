@@ -1,8 +1,10 @@
-{% extends "exams/base.html" %}
-{% block main_class %}course-page{% endblock %}
-{% block extra_head %}<style>
-main.course-page{max-width:1080px;background:transparent;box-shadow:none;padding:12px 24px}
-.course-page a{color:#124ab3}.course-page h1{margin:10px 0}.course-page h2{line-height:1.25}
+{% extends "portal/base.html" %}
+{% block title %}{% if current %}{{ current.title }}{% elif lesson %}{{ lesson.title }}{% elif section %}{{ section.title }}{% else %}{{ course.title }}{% endif %}{% endblock %}
+{% block head %}<style>
+.course-page a{color:var(--blue)}
+.course-page h1{margin:10px 0;line-height:1.15;font-size:clamp(1.8rem,4vw,2.6rem)}
+.course-page h2{line-height:1.25}
+.course-page .muted{color:var(--muted)}
 .course-kicker{font-size:.82rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#31605a}
 .course-lead{max-width:720px;color:#566275;margin:8px 0 26px}
 .course-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:24px 0 32px}
@@ -14,7 +16,7 @@ main.course-page{max-width:1080px;background:transparent;box-shadow:none;padding
 .course-stats{display:flex;justify-content:space-between;gap:12px;color:#526174;font-size:.88rem;margin:16px 0 8px}
 .course-card progress,.course-progress progress{width:100%;height:9px;accent-color:#16815f}
 .course-card strong,.course-progress strong{color:#176b52}.course-arrow{color:#124ab3;font-weight:700;margin-top:14px}
-.course-breadcrumb{display:flex;flex-wrap:wrap;gap:8px;color:#647084;font-size:.9rem;margin-bottom:20px}
+.course-breadcrumb{display:flex;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:.9rem;margin-bottom:20px}
 .course-breadcrumb a{text-decoration:none}.course-breadcrumb a:hover{text-decoration:underline}
 .course-header,.section-header,.lesson-panel,.course-progress{background:#fff;border:1px solid #dce2ea;border-radius:16px;padding:24px}
 .course-header p,.section-header p{color:#566275;margin-bottom:0}
@@ -42,6 +44,8 @@ main.course-page{max-width:1080px;background:transparent;box-shadow:none;padding
 .lesson-content .lesson-tip{padding:12px 16px;border-left:4px solid #16815f;background:#edf7f1;border-radius:0 8px 8px 0}
 .lesson-diagram{margin:20px 0 26px;padding:12px;background:#f8fafb;border:1px solid #dce2ea;border-radius:12px}
 .lesson-diagram img{display:block;width:100%;height:auto;max-height:500px;object-fit:contain}
+.lesson-diagram figcaption{display:flex;justify-content:flex-end;margin-top:4px}
+.lesson-diagram-link{display:inline-flex;min-height:44px;gap:6px;align-items:center;font-size:.9rem;font-weight:650}
 .lesson-practice{border-top:1px solid #e1e8ed;margin-top:28px;padding-top:18px;color:#566275}
 .lesson-practice h3{margin:0 0 16px;color:#172033}
 .practice-question{border:1px solid #dce2ea;border-radius:12px;padding:20px;margin:14px 0;scroll-margin-top:20px;background:#fff;overflow-wrap:anywhere}
@@ -54,8 +58,11 @@ main.course-page{max-width:1080px;background:transparent;box-shadow:none;padding
 .practice-option:hover{background:#f5f8fb}
 .practice-option input{margin-right:8px}
 .practice-answer-form fieldset{min-width:0;margin:0;padding:0;border:0}
-.practice-answer-form textarea{min-height:110px}
-.practice-answer-form button{margin-top:12px}
+.practice-answer-form label:not(.practice-option){display:block;margin-block:12px 4px;font-weight:600}
+.practice-answer-form textarea,.practice-answer-form input[type=text]{width:100%;padding:10px;font:inherit;border:1px solid var(--input-line);border-radius:8px;color:var(--ink);background:#fff}
+.practice-answer-form textarea{min-height:110px;resize:vertical}
+.practice-answer-form button{min-height:44px;margin-top:12px;padding:8px 16px;border:1px solid transparent;border-radius:8px;background:var(--blue);color:#fff;font-weight:650}
+.practice-answer-form button:hover{background:var(--navy)}
 .practice-result{padding:12px 14px;margin:14px 0;border-radius:8px;background:#f0f3f7;color:#344255}
 .practice-result p{margin:8px 0 0}
 .practice-result.is-correct{background:#e7f5ee;color:#14583d}
@@ -67,12 +74,20 @@ main.course-page{max-width:1080px;background:transparent;box-shadow:none;padding
 .practice-marking li{display:flex;justify-content:space-between;gap:12px}
 .practice-marking li+li{margin-top:6px}
 .practice-marking li strong{white-space:nowrap}
+.practice-retry{margin-top:12px}
 .practice-retry summary,.practice-explanation summary{cursor:pointer;font-weight:700}
 .practice-retry summary{color:#124ab3}
 .practice-retry summary:focus-visible,.practice-explanation summary:focus-visible{outline:3px solid #86aaff;outline-offset:3px}
-.practice-explain-button{margin-top:12px;background:#fff;color:#124ab3;border:1px solid #a9bfe4;padding:7px 12px}
+.practice-explain-button{min-height:44px;margin-top:12px;background:#fff;color:var(--blue);border:1px solid #a9bfe4;border-radius:8px;padding:7px 12px}
 .practice-explanation{margin:12px 0 0}
 .course-message{padding:10px 14px;background:#fff3e8;border:1px solid #ead2b3;border-radius:8px}
 .course-empty{background:#fff;border:1px dashed #b5c3d0;border-radius:16px;padding:30px;margin:24px 0;color:#566275}
-@media(max-width:700px){main.course-page{margin:0;padding:18px}.course-grid{grid-template-columns:1fr}.course-card,.course-header,.section-header,.lesson-panel{padding:20px}.course-stats{flex-wrap:wrap}}
+@media(max-width:759px){.course-grid{grid-template-columns:minmax(0,1fr)}.course-card,.course-header,.section-header,.lesson-panel,.practice-question{padding:18px}.course-stats{flex-wrap:wrap}}
+@media(max-width:440px){.course-header,.section-header,.lesson-panel,.practice-question{padding:14px}.lesson-diagram{padding:8px}}
 </style>{% endblock %}
+{% block main %}
+<main class="portal-content course-page">
+  {% block content %}{% endblock %}
+</main>
+{% block course_scripts %}{% endblock %}
+{% endblock %}

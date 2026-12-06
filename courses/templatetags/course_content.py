@@ -57,20 +57,34 @@ DIAGRAMS.update({
 })
 
 
+def lesson_blocks(value):
+    for raw in re.split(r"\n\s*\n", (value or "").strip()):
+        block = raw.strip()
+        if block:
+            yield block
+
+
+def diagram_slug(block):
+    match = re.fullmatch(r"\[diagram:([a-z-]+)\]", block)
+    return match.group(1) if match else None
+
+
 @register.filter
 def render_lesson_content(value):
     """Render a deliberately small, escaped lesson format with approved diagrams."""
     blocks = []
-    for raw in re.split(r"\n\s*\n", (value or "").strip()):
-        block = raw.strip()
-        if not block:
-            continue
-        match = re.fullmatch(r"\[diagram:([a-z-]+)\]", block)
-        if match and match.group(1) in DIAGRAMS:
-            alt, path = DIAGRAMS[match.group(1)]
+    for block in lesson_blocks(value):
+        slug = diagram_slug(block)
+        if slug in DIAGRAMS:
+            alt, path = DIAGRAMS[slug]
+            url = static(path)
             blocks.append(format_html(
-                '<figure class="lesson-diagram"><img src="{}" alt="{}" loading="lazy"></figure>',
-                static(path), alt,
+                '<figure class="lesson-diagram">'
+                '<img src="{}" alt="{}" loading="lazy">'
+                '<figcaption><a class="lesson-diagram-link" href="{}" target="_blank" rel="noopener" '
+                'aria-label="Open full-size diagram in a new tab. {}">'
+                'Open full-size diagram <span aria-hidden="true">↗</span></a></figcaption></figure>',
+                url, alt, url, alt,
             ))
         elif block.startswith("## "):
             blocks.append(format_html("<h3>{}</h3>", block[3:]))

@@ -36,6 +36,7 @@ class ASHardwareImportTests(TestCase):
         self.assertEqual((course.grade, course.subject, course.published), (10, "Computer Science", False))
         chapter = course.sections.get(parent__isnull=True, title=ROOT_TITLE)
         self.assertEqual(chapter.position, 3)
+        self.assertFalse(chapter.published)
         self.assertEqual(list(chapter.subsections.values_list("position", "title")), list(enumerate(TOPICS, 1)))
         self.assertEqual(list(chapter.subsections.first().lessons.values_list("position", flat=True)), [1, 2, 3])
         self.assertEqual(list(chapter.subsections.last().lessons.values_list("position", flat=True)), [1, 2])
@@ -50,7 +51,9 @@ class ASHardwareImportTests(TestCase):
         self.assertEqual(LessonQuestion.objects.filter(lesson__section__course=course).count(), 30)
         call_command("import_as_hardware_lessons", apply=True, publish=True, stdout=StringIO())
         course.refresh_from_db()
+        chapter.refresh_from_db()
         self.assertTrue(course.published)
+        self.assertTrue(chapter.published)
         self.assertEqual(Course.objects.filter(grade=10, published=True).count(), 1)
 
     def test_invalid_creator_and_conflicting_lesson_are_rejected(self):

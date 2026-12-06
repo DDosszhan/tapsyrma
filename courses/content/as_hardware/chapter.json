@@ -1,0 +1,8 @@
+{
+  "course": {"grade": 10, "subject": "Computer Science"},
+  "chapter": {"title": "3. Hardware", "position": 3, "description": ""},
+  "topics": [
+    {"title": "3.1 Computers and their components", "position": 1, "description": ""},
+    {"title": "3.2 Logic Gates and Logic Circuits", "position": 2, "description": ""}
+  ]
+}

@@ -64,7 +64,7 @@
       "active": true,
       "kind": "short",
       "points": 1,
-      "prompt": "Write the three-letter abbreviation for the control unit.",
+      "prompt": "Write the abbreviation for the control unit.",
       "option_a": "",
       "option_b": "",
       "option_c": "",

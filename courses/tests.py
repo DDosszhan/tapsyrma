@@ -37,7 +37,7 @@ class CourseSkeletonTests(TestCase):
         Student.objects.create(user=self.ten_user, name="Ученик 10", grade=10, password_change_required=False)
         self.course = Course.objects.create(title="Информатика", subject="Информатика", grade=9,
             description="Основы программирования", published=True, created_by=self.teacher)
-        self.section = Section.objects.create(course=self.course, position=1, title="Алгоритмы")
+        self.section = Section.objects.create(course=self.course, position=1, title="Алгоритмы", published=True)
         self.first = Lesson.objects.create(section=self.section, position=1, title="Переменные", content="Что такое переменная")
         self.second = Lesson.objects.create(section=self.section, position=2, title="Условия")
         self.draft = Course.objects.create(title="Черновик", subject="Математика", grade=9,
@@ -78,7 +78,7 @@ class CourseSkeletonTests(TestCase):
         self.assertNotContains(self.client.get(reverse("course_list")), grade_eleven_course.title)
 
     def test_hardware_topic_is_nested_and_progress_rolls_up(self):
-        chapter = Section.objects.create(course=self.course, position=3, title="3. Hardware")
+        chapter = Section.objects.create(course=self.course, position=3, title="3. Hardware", published=True)
         topic = Section.objects.create(course=self.course, parent=chapter, position=1,
                                        title="3.1 Computer architecture")
         lesson = Lesson.objects.create(section=topic, position=1, title="Inside the CPU")
@@ -132,7 +132,7 @@ class CourseSkeletonTests(TestCase):
         self.assertEqual(LessonProgress.objects.count(), 1)
 
     def test_lesson_must_belong_to_the_selected_section(self):
-        other_section = Section.objects.create(course=self.course, position=2, title="Данные")
+        other_section = Section.objects.create(course=self.course, position=2, title="Данные", published=True)
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(reverse("lesson_detail", args=[
             self.course.pk, other_section.pk, self.first.pk])).status_code, 404)
@@ -187,11 +187,12 @@ class CourseSkeletonTests(TestCase):
         self.assertEqual(post(mcq, "1").status_code, 302)
         wrong = LessonAnswer.objects.get(question=mcq)
         self.assertEqual(wrong.status, LessonAnswer.Status.INCORRECT)
-        self.assertEqual(wrong.explanation_status, LessonAnswer.ExplanationStatus.PENDING)
+        self.assertEqual(wrong.explanation_status, LessonAnswer.ExplanationStatus.NONE)
         self.assertIsNone(LessonProgress.objects.get(student=self.student, lesson=self.first).completed_at)
         explain_url = reverse("lesson_explain", args=[self.course.pk, self.section.pk, self.first.pk, mcq.pk, wrong.pk])
-        self.assertContains(self.client.get(reverse("lesson_detail", args=[self.course.pk, self.section.pk, self.first.pk])),
-                            "AI is preparing an explanation")
+        page = self.client.get(reverse("lesson_detail", args=[self.course.pk, self.section.pk, self.first.pk]))
+        self.assertContains(page, "Explain my mistake")
+        self.assertContains(page, "Try again")
         self.assertEqual(self.client.post(explain_url).status_code, 302)
         wrong.refresh_from_db()
         self.assertEqual(wrong.explanation_status, LessonAnswer.ExplanationStatus.PENDING)
@@ -203,7 +204,7 @@ class CourseSkeletonTests(TestCase):
                          LessonAnswer.ExplanationStatus.READY)
         post(mcq, "2", wrong.pk)
         self.assertIsNone(LessonProgress.objects.get(student=self.student, lesson=self.first).completed_at)
-        post(short, "  ПАРИЖ  ")
+        post(short, "  ПАРИЖ.  ")
         self.assertIsNotNone(LessonProgress.objects.get(student=self.student, lesson=self.first).completed_at)
         self.client.force_login(self.other_user)
         self.assertEqual(self.client.post(explain_url).status_code, 404)
@@ -263,6 +264,43 @@ class CourseSkeletonTests(TestCase):
         self.assertEqual(answer.criteria_scores, [2])
         self.assertIsNotNone(LessonProgress.objects.get(student=self.student, lesson=self.first).completed_at)
 
+    def test_practice_refresh_is_read_only_and_returns_the_student_latest_grade(self):
+        question = LessonQuestion.objects.create(
+            lesson=self.first, kind=LessonQuestion.Kind.OPEN, prompt="Visible practice prompt",
+            model_answer="Private answer key", grading_criterion="Complete explanation",
+        )
+        answer = LessonAnswer.objects.create(
+            student=self.student, question=question, question_revision=question.revision,
+            answer="My pending answer",
+        )
+        LessonAnswer.objects.create(
+            student=self.other_user.student_profile, question=question, question_revision=question.revision,
+            answer="Another student's private answer",
+        )
+        url = reverse("lesson_practice", args=[self.course.pk, self.section.pk, self.first.pk])
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.user)
+        initial = self.client.get(url)
+        self.assertIn("no-store", initial.headers["Cache-Control"])
+        self.assertContains(initial, "Your answer is being graded")
+        self.assertContains(initial, "My pending answer")
+        self.assertNotContains(initial, "Another student")
+        self.assertNotContains(initial, "Private answer key")
+        self.assertNotContains(initial, "<!doctype html>")
+        self.assertFalse(LessonProgress.objects.exists())
+
+        with patch("courses.jobs.grade_open", return_value={"score": 1, "criteria": [1]}):
+            check_answer(answer)
+        updated = self.client.get(url)
+        self.assertContains(updated, "1/1 point")
+        self.assertContains(updated, "Try again")
+        self.assertNotContains(updated, "Your answer is being graded")
+        self.assertTrue(updated.context["practice_completed"])
+
+        self.section.published = False
+        self.section.save(update_fields=["published"])
+        self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_open_answer_shows_fixed_marks_and_specific_ai_feedback(self):
         question = LessonQuestion.objects.create(
             lesson=self.first, position=1, kind="open", points=2,
@@ -275,8 +313,9 @@ class CourseSkeletonTests(TestCase):
             student=self.student, question=question, question_revision=question.revision,
             answer="8 + 2 = 11",
         )
-        with patch("courses.jobs.grade_open", return_value={
-            "score": 1, "criteria": [1, 0], "feedback": "8 + 2 equals 10, not 11.",
+        with patch("exams.ai.structured_response", return_value={
+            "criteria": [{"score": 1, "evidence": "8 + 2"}, {"score": 0, "evidence": ""}],
+            "needs_review": False, "review_reason": "", "feedback": "8 + 2 equals 10, not 11.",
             "suggestion": "Add the place values again before writing the final answer.",
         }):
             check_answer(answer)
@@ -295,6 +334,61 @@ class CourseSkeletonTests(TestCase):
         question.grading_criterion = "1: Only one mark"
         with self.assertRaises(ValidationError):
             question.full_clean()
+
+    def test_old_teacher_grade_displays_consistent_marks_without_ai_explanation(self):
+        question = LessonQuestion.objects.create(
+            lesson=self.first, kind=LessonQuestion.Kind.OPEN, points=3,
+            prompt="Explain how the controller responds.", model_answer="Example response",
+            grading_criterion="1: Identify input\n2: Explain output",
+        )
+        answer = LessonAnswer.objects.create(
+            student=self.student, question=question, question_revision=question.revision,
+            answer="Temperature controls the fan.", status=LessonAnswer.Status.INCORRECT,
+            score=0, criteria_scores=[1, 0], review_reason=LessonAnswer.TEACHER_REVIEWED,
+        )
+        self.client.force_login(self.user)
+        lesson_args = [self.course.pk, self.section.pk, self.first.pk]
+        page = self.client.get(reverse("lesson_detail", args=lesson_args))
+        self.assertContains(page, "Reviewed by your teacher.")
+        self.assertContains(page, "0/1")
+        self.assertContains(page, "0/2")
+        self.assertNotContains(page, "1/1")
+        self.assertNotContains(page, "Explain my mistake")
+        self.client.post(reverse("lesson_explain", args=[*lesson_args, question.pk, answer.pk]))
+        answer.refresh_from_db()
+        self.assertEqual(answer.explanation_status, LessonAnswer.ExplanationStatus.NONE)
+
+    def test_ambiguous_open_answer_waits_for_teacher_without_exposing_tentative_grade(self):
+        question = LessonQuestion.objects.create(
+            lesson=self.first, kind=LessonQuestion.Kind.OPEN, points=2,
+            prompt="Explain how the controller responds.", model_answer="Private example response",
+            grading_criterion="1: Identify input\n1: Explain output",
+        )
+        self.client.force_login(self.user)
+        lesson_args = [self.course.pk, self.section.pk, self.first.pk]
+        url = reverse("lesson_answer", args=[*lesson_args, question.pk])
+        self.client.post(url, {"answer": "Temperature controls the fan.", "revision": question.revision})
+        answer, kind = claim_job()
+        self.assertEqual(kind, "grading")
+        with patch("exams.ai.structured_response", return_value={
+            "criteria": [{"score": 1, "evidence": "Temperature"}, {"score": 1, "evidence": "the fan"}],
+            "needs_review": True, "review_reason": "Key issue: Private example response",
+            "feedback": "", "suggestion": "",
+        }) as ai:
+            check_answer(answer)
+        ai.assert_called_once()
+        answer.refresh_from_db()
+        self.assertEqual(answer.status, LessonAnswer.Status.REVIEW)
+        self.assertIsNone(answer.score)
+        self.assertEqual(answer.criteria_scores, [])
+        self.assertEqual(answer.explanation_status, LessonAnswer.ExplanationStatus.NONE)
+        self.assertIn("Private example response", answer.review_reason)
+        self.assertIsNone(LessonProgress.objects.get(student=self.student, lesson=self.first).completed_at)
+        page = self.client.get(reverse("lesson_detail", args=lesson_args))
+        self.assertContains(page, "Answer sent to the teacher for review.")
+        self.assertNotContains(page, "Private example response")
+        self.assertNotContains(page, "2/2")
+        self.assertNotContains(page, "Try again")
 
     def test_student_marking_guidance_appears_only_after_submission_without_the_key(self):
         question = LessonQuestion.objects.create(
@@ -321,6 +415,34 @@ class CourseSkeletonTests(TestCase):
         question.student_guidance = "One hint only."
         with self.assertRaises(ValidationError):
             question.full_clean()
+
+    def test_extra_short_or_choice_hints_are_invalid_and_legacy_answers_still_render(self):
+        configurations = [
+            {"kind": LessonQuestion.Kind.SHORT, "accepted_answers": "CU"},
+            {"kind": LessonQuestion.Kind.MCQ, "option_a": "CU", "option_b": "ALU",
+             "option_c": "RAM", "option_d": "ROM", "correct_option": 1},
+        ]
+        for position, fields in enumerate(configurations, 1):
+            with self.subTest(kind=fields["kind"]):
+                question = LessonQuestion(
+                    lesson=self.first, position=position, prompt="Name the control unit abbreviation.",
+                    student_guidance="Legacy hint one\nLegacy hint two", **fields,
+                )
+                with self.assertRaises(ValidationError) as exc:
+                    question.full_clean()
+                self.assertIn("student_guidance", exc.exception.message_dict)
+                question.save()  # Simulate already stored content from before validation.
+                LessonAnswer.objects.create(
+                    student=self.student, question=question, question_revision=question.revision,
+                    answer="CU" if fields["kind"] == LessonQuestion.Kind.SHORT else "1",
+                    status=LessonAnswer.Status.CORRECT, score=1, criteria_scores=[1],
+                )
+
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("lesson_detail", args=[self.course.pk, self.section.pk, self.first.pk]))
+        self.assertContains(page, "Give a correct short answer.")
+        self.assertContains(page, "Select the correct option.")
+        self.assertNotContains(page, "Legacy hint")
 
     def test_editing_question_invalidates_previous_completion(self):
         question = LessonQuestion.objects.create(lesson=self.first, position=1, kind="short", prompt="2 + 2?",

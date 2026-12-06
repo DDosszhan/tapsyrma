@@ -57,10 +57,12 @@ class Command(BaseCommand):
                     explain_answer(answer)
             except Exception as exc:
                 if kind == "grading":
-                    LessonAnswer.objects.filter(pk=answer.pk, status=LessonAnswer.Status.GRADING).update(
+                    LessonAnswer.objects.filter(pk=answer.pk, status=LessonAnswer.Status.GRADING,
+                                                grading_started_at=answer.grading_started_at).update(
                         status=LessonAnswer.Status.ERROR, review_reason=type(exc).__name__[:500])
                 else:
                     LessonAnswer.objects.filter(pk=answer.pk,
-                                                explanation_status=LessonAnswer.ExplanationStatus.GENERATING).update(
+                                                explanation_status=LessonAnswer.ExplanationStatus.GENERATING,
+                                                explanation_started_at=answer.explanation_started_at).update(
                         explanation_status=LessonAnswer.ExplanationStatus.ERROR)
                 self.stderr.write(f"Could not process lesson answer {answer.pk}: {type(exc).__name__}")

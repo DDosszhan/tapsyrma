@@ -1,0 +1,92 @@
+<div data-practice-questions data-practice-completed="{% if practice_completed %}1{% else %}0{% endif %}">
+{% for question in questions %}
+  {% with answer=question.latest_answer %}
+  <section class="practice-question" id="question-{{ question.pk }}" data-practice-question{% if question.practice_pending %} data-practice-pending{% endif %}
+           data-practice-revision="{{ question.revision }}"
+           data-practice-state="{{ answer.pk|default:'0' }}:{{ answer.status }}:{{ answer.explanation_status }}">
+    <div class="practice-heading">
+      <strong>Question {{ question.position }}</strong>
+      <span>{% if question.kind == 'mcq' %}Multiple choice{% elif question.kind == 'short' %}Short answer{% else %}Open-ended{% endif %}{% if not answer %} · {{ question.points }} point{{ question.points|pluralize }}{% endif %}</span>
+    </div>
+    <div class="practice-prompt" id="prompt-{{ question.pk }}">{{ question.prompt|linebreaks }}</div>
+    <div data-practice-result aria-live="polite">
+      {% if answer %}
+        <div class="practice-result{% if answer.status == 'correct' %} is-correct{% elif answer.status == 'incorrect' %} is-incorrect{% endif %}">
+          <div class="practice-result-summary">
+            <p><strong>Your answer:</strong> {{ question.latest_answer_display|linebreaksbr }}</p>
+            {% if answer.score is not None %}
+              <strong>{{ answer.score }}/{{ question.points }} point{{ question.points|pluralize }}</strong>
+            {% endif %}
+          </div>
+          {% if answer.status == 'review' %}
+            <p><strong>Answer sent to the teacher for review.</strong></p>
+          {% elif answer.reviewed_by_teacher %}
+            <p><strong>Reviewed by your teacher.</strong></p>
+          {% elif answer.status == 'error' %}
+            <p><strong>Grading failed.</strong></p>
+          {% elif answer.status == 'pending' or answer.status == 'grading' %}
+            <p><strong>Your answer is being graded…</strong></p>
+          {% endif %}
+          <div class="practice-marking">
+            <strong>How marks are awarded</strong>
+            <ul>
+              {% for row in question.marking_rows_display %}
+                <li>
+                  <span>{{ row.criterion }}</span>
+                  {% if question.kind == 'open' or answer.score is None %}
+                    <strong>{% if row.earned is not None %}{{ row.earned }}/{{ row.points }}{% else %}Up to {{ row.points }}{% endif %}</strong>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% if answer.status == 'incorrect' and not answer.reviewed_by_teacher %}
+            {% if answer.explanation_status == 'ready' %}
+              <details class="practice-explanation"{% if question.kind == 'open' %} open{% endif %}>
+                <summary>Why marks were lost and what to try next</summary>
+                {{ answer.explanation|linebreaks }}
+              </details>
+            {% elif answer.explanation_status == 'pending' or answer.explanation_status == 'generating' %}
+              <p>AI is preparing an explanation…</p>
+            {% else %}
+              {% if answer.explanation_status == 'error' %}<p>The explanation could not be prepared. You can try again.</p>{% endif %}
+              <form method="post" action="{% url 'lesson_explain' course.pk section.pk current.pk question.pk answer.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="practice-explain-button">Explain my mistake</button>
+              </form>
+            {% endif %}
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+    <div data-practice-controls="{{ question.revision }}:{{ answer.pk|default:'0' }}:{% if question.can_answer %}1{% else %}0{% endif %}">
+      {% if question.can_answer %}
+        {% if answer %}<details class="practice-retry"><summary>Try again</summary>{% endif %}
+        <form method="post" action="{% url 'lesson_answer' course.pk section.pk current.pk question.pk %}" class="practice-answer-form">
+          {% csrf_token %}
+          <input type="hidden" name="revision" value="{{ question.revision }}">
+          <input type="hidden" name="previous_answer_id" value="{{ answer.pk|default:'0' }}">
+          {% if question.kind == 'mcq' %}
+            <fieldset aria-labelledby="prompt-{{ question.pk }}">
+              {% for option in question.options %}
+                <label class="practice-option"><input type="radio" name="answer" value="{{ forloop.counter }}" required> {{ option }}</label>
+              {% endfor %}
+            </fieldset>
+          {% elif question.kind == 'short' %}
+            <label for="answer-{{ question.pk }}">Your answer</label>
+            <input id="answer-{{ question.pk }}" type="text" name="answer" maxlength="500" required>
+          {% else %}
+            <label for="answer-{{ question.pk }}">Your answer</label>
+            <textarea id="answer-{{ question.pk }}" name="answer" maxlength="2000" required></textarea>
+          {% endif %}
+          <button type="submit">Submit answer</button>
+        </form>
+        {% if answer %}</details>{% endif %}
+      {% endif %}
+    </div>
+  </section>
+  {% endwith %}
+{% empty %}
+  <p>No practice questions have been added to this lesson yet.</p>
+{% endfor %}
+</div>

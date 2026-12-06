@@ -1,7 +1,6 @@
-"""Check lesson practice in the background; only explicit clicks request AI explanations."""
+"""Check lesson practice and prepare explanations for graded answers."""
 import json
 import os
-import unicodedata
 from types import SimpleNamespace
 
 from django.core.exceptions import ValidationError
@@ -11,10 +10,7 @@ from django.utils import timezone
 from exams.ai import ManualReviewRequired, grade_open, structured_response
 
 from .models import LessonAnswer, LessonProgress, LessonQuestion
-
-
-def normalize_short(value):
-    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+from .short_answers import matches_short_answer
 
 
 def sync_lesson_completion(student_id, lesson_id):
@@ -34,6 +30,8 @@ def sync_lesson_completion(student_id, lesson_id):
 
 
 def check_answer(answer):
+    job = LessonAnswer.objects.filter(pk=answer.pk, status=answer.status,
+                                      grading_started_at=answer.grading_started_at)
     question = answer.question
     answer.score = None
     answer.criteria_scores = []
@@ -47,15 +45,17 @@ def check_answer(answer):
         answer.score = question.points if answer.answer == str(question.correct_option) else 0
         answer.status = LessonAnswer.Status.CORRECT if answer.score == question.points else LessonAnswer.Status.INCORRECT
     elif question.kind == LessonQuestion.Kind.SHORT:
-        accepted = {normalize_short(row) for row in question.accepted_answers.splitlines() if row.strip()}
-        answer.score = question.points if normalize_short(answer.answer) in accepted else 0
+        matches = matches_short_answer(answer.answer, question.accepted_answers, question.prompt)
+        answer.score = question.points if matches else 0
         answer.status = LessonAnswer.Status.CORRECT if answer.score == question.points else LessonAnswer.Status.INCORRECT
     else:
         rubric = question.marking_rows()
         exam_question = SimpleNamespace(stem=question.prompt, rubric=rubric, model_answer=question.model_answer,
-                                        points=question.points)
+                                        points=question.points, image=None, requires_image=False)
         try:
             grade = grade_open(exam_question, answer.answer)
+            if grade.get("review_pending"):
+                raise ManualReviewRequired(grade.get("review_reason") or "AI flagged an ambiguous answer.")
         except ManualReviewRequired as exc:
             answer.status = LessonAnswer.Status.REVIEW
             answer.review_reason = exc.messages[0][:500]
@@ -70,14 +70,15 @@ def check_answer(answer):
                 if feedback and suggestion:
                     answer.explanation = f"Why marks were lost: {feedback}\nNext step: {suggestion}"
                     answer.explanation_status = LessonAnswer.ExplanationStatus.READY
-    if answer.status == LessonAnswer.Status.INCORRECT and answer.explanation_status == LessonAnswer.ExplanationStatus.NONE:
-        answer.explanation_status = LessonAnswer.ExplanationStatus.PENDING
+                else:
+                    answer.explanation_status = LessonAnswer.ExplanationStatus.PENDING
     if answer.score is not None and not answer.criteria_scores:
         answer.criteria_scores = [answer.score]
     answer.checked_at = timezone.now()
-    answer.save(update_fields=["status", "score", "criteria_scores", "review_reason", "explanation",
-                               "explanation_status", "checked_at"])
-    if answer.status == LessonAnswer.Status.CORRECT:
+    saved = job.update(status=answer.status, score=answer.score, criteria_scores=answer.criteria_scores,
+                       review_reason=answer.review_reason, explanation=answer.explanation,
+                       explanation_status=answer.explanation_status, checked_at=answer.checked_at)
+    if saved and answer.status == LessonAnswer.Status.CORRECT:
         sync_lesson_completion(answer.student_id, question.lesson_id)
 
 
@@ -86,11 +87,13 @@ EXPLANATION_SCHEMA = {"type": "object", "properties": {"explanation": {"type": "
 
 
 def explain_answer(answer):
+    job = LessonAnswer.objects.filter(pk=answer.pk, status=answer.status,
+                                      explanation_status=answer.explanation_status,
+                                      explanation_started_at=answer.explanation_started_at)
     question = answer.question
     if (answer.status != LessonAnswer.Status.INCORRECT or answer.question_revision != question.revision
-            or not question.active):
-        answer.explanation_status = LessonAnswer.ExplanationStatus.NONE
-        answer.save(update_fields=["explanation_status"])
+            or not question.active or answer.reviewed_by_teacher):
+        job.update(explanation_status=LessonAnswer.ExplanationStatus.NONE)
         return
     if question.kind == LessonQuestion.Kind.MCQ:
         correct_answer = question.options[question.correct_option - 1]
@@ -116,6 +119,5 @@ def explain_answer(answer):
     explanation = result.get("explanation", "").strip() if isinstance(result, dict) else ""
     if not explanation or len(explanation) > 4000:
         raise ValidationError("AI did not return a suitable explanation.")
-    answer.explanation = explanation
-    answer.explanation_status = LessonAnswer.ExplanationStatus.READY
-    answer.save(update_fields=["explanation", "explanation_status"])
+    job.exclude(review_reason=LessonAnswer.TEACHER_REVIEWED).update(
+        explanation=explanation, explanation_status=LessonAnswer.ExplanationStatus.READY)

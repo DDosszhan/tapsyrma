@@ -86,7 +86,10 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--creator-id", type=int, help="Active superuser ID, required to create the course.")
         parser.add_argument("--apply", action="store_true", help="Save changes; otherwise preview only.")
-        parser.add_argument("--publish", action="store_true", help="Publish an already imported course with --apply.")
+        parser.add_argument("--publish", action="store_true",
+                            help="Publish the already imported course and Hardware chapter with --apply.")
+        parser.add_argument("--allow-live", action="store_true",
+                            help="Allow additions to a published chapter in a published course.")
 
     def handle(self, *args, **options):
         if options["publish"] and not options["apply"]:
@@ -156,11 +159,18 @@ class Command(BaseCommand):
                     missing.append((data, content, position))
             if options["publish"] and (course is None or missing):
                 raise CommandError("Import all five lessons as a draft, then publish in a separate --apply run.")
+            adding_to_live = root and root.published and course.published and (
+                missing or any(topic is None for topic in topics.values())
+            )
+            if apply and adding_to_live and not options["allow_live"]:
+                raise CommandError("This chapter is visible to students; pass --allow-live with --apply to add to it.")
             if not apply:
                 if course is None:
                     self.stdout.write(f"Would create draft course: {COURSE_META['title']}")
                 if root is None:
-                    self.stdout.write(f"Would add chapter {ROOT_TITLE} with {len(TOPICS)} topics.")
+                    self.stdout.write(f"Would add draft chapter {ROOT_TITLE} with {len(TOPICS)} topics.")
+                if adding_to_live:
+                    self.stdout.write("These additions would require --allow-live with --apply.")
                 for data, _, position in missing:
                     self.stdout.write(f"Would add {data['section']['title']} / {position}: {data['lesson']['title']}")
                 self.stdout.write(f"{len(missing)} lesson(s) would be imported; {5 - len(missing)} already imported.")
@@ -188,10 +198,14 @@ class Command(BaseCommand):
                     question = LessonQuestion(lesson=lesson, **item)
                     question.full_clean()
                     question.save()
-            if options["publish"] and not course.published:
-                course.published = True
-                course.save(update_fields=["published"])
+            if options["publish"]:
+                if not root.published:
+                    root.published = True
+                    root.save(update_fields=["published"])
+                if not course.published:
+                    course.published = True
+                    course.save(update_fields=["published"])
             self.stdout.write(self.style.SUCCESS(
                 f"Course {course.pk}: {len(missing)} lesson(s) imported; {5 - len(missing)} already imported; "
-                f"{'published' if course.published else 'draft'}."
+                f"{'published' if course.published and root.published else 'draft'}."
             ))

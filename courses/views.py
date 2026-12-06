@@ -2,10 +2,12 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from .jobs import check_answer
@@ -19,13 +21,20 @@ def _student(request):
     return student
 
 
+def _visible_section(student, course_id, section_id):
+    sections = Section.objects.select_related("course", "parent").filter(Section.publication_filter())
+    return get_object_or_404(sections, pk=section_id, course_id=course_id,
+                             course__published=True, course__grade=student.grade)
+
+
 @login_required
 @require_GET
 def course_list(request):
     student = _student(request)
     courses = list(Course.for_student_with_progress(student).annotate(
-        section_count=Count("sections", filter=Q(sections__parent__isnull=True), distinct=True),
-        completed_count=Count("sections__lessons__progress", filter=Q(
+        section_count=Count("sections", filter=Q(sections__parent__isnull=True, sections__published=True),
+                            distinct=True),
+        completed_count=Count("sections__lessons__progress", filter=Section.publication_filter("sections__") & Q(
             sections__lessons__progress__student=student,
             sections__lessons__progress__completed_at__isnull=False), distinct=True),
     ))
@@ -39,7 +48,7 @@ def course_list(request):
 def course_detail(request, course_id):
     student = _student(request)
     course = get_object_or_404(Course, pk=course_id, published=True, grade=student.grade)
-    sections = list(course.sections.filter(parent__isnull=True).annotate(
+    sections = list(course.sections.filter(parent__isnull=True, published=True).annotate(
         direct_lessons=Count("lessons", distinct=True),
         topic_lessons=Count("subsections__lessons", distinct=True),
         direct_opened=Count("lessons__progress", filter=Q(lessons__progress__student=student), distinct=True),
@@ -64,8 +73,7 @@ def course_detail(request, course_id):
 @require_GET
 def section_detail(request, course_id, section_id, lesson_id=None):
     student = _student(request)
-    section = get_object_or_404(Section.objects.select_related("course", "parent"), pk=section_id,
-        course_id=course_id, course__published=True, course__grade=student.grade)
+    section = _visible_section(student, course_id, section_id)
     subsections = list(section.subsections.annotate(
         lesson_count=Count("lessons", distinct=True),
         opened_count=Count("lessons__progress", filter=Q(lessons__progress__student=student), distinct=True),
@@ -88,41 +96,70 @@ def section_detail(request, course_id, section_id, lesson_id=None):
     opened_count = sum(lesson.is_opened for lesson in lessons) + sum(topic.opened_count for topic in subsections)
     completed_count = sum(lesson.is_completed for lesson in lessons) + sum(topic.completed_count for topic in subsections)
     lesson_total = len(lessons) + sum(topic.lesson_count for topic in subsections)
-    questions = list(current.questions.filter(active=True)) if current else []
-    has_pending = False
-    if questions:
-        latest = {}
-        for answer in (LessonAnswer.objects.filter(student=student, question__in=questions,
-                                                   question_revision=F("question__revision"))
-                       .order_by("-created_at", "-id")):
-            latest.setdefault(answer.question_id, answer)
-        for question in questions:
-            question.latest_answer = latest.get(question.pk)
-            answer = question.latest_answer
-            scores = answer.criteria_scores if answer and answer.status in (
-                LessonAnswer.Status.CORRECT, LessonAnswer.Status.INCORRECT) else []
-            question.marking_rows_display = [
-                {**row, "earned": scores[index] if index < len(scores) else None}
-                for index, row in enumerate(question.student_marking_rows())
-            ] if answer else []
-            question.can_answer = not answer or answer.can_retry
-            if answer:
-                question.latest_answer_display = (question.options[int(answer.answer) - 1]
-                                                  if question.kind == LessonQuestion.Kind.MCQ
-                                                  and answer.answer in ("1", "2", "3", "4") else answer.answer)
-            if answer and (answer.status in (LessonAnswer.Status.PENDING, LessonAnswer.Status.GRADING)
-                           or answer.explanation_status in (LessonAnswer.ExplanationStatus.PENDING,
-                                                            LessonAnswer.ExplanationStatus.GENERATING)):
-                has_pending = True
+    questions = _practice_questions(student, current) if current else []
     return render(request, "courses/section.html", {"course": section.course, "section": section,
         "subsections": subsections, "lessons": lessons, "current": current, "opened_count": opened_count,
         "completed_count": completed_count, "lesson_total": lesson_total,
         "remaining_count": lesson_total - opened_count,
-        "questions": questions, "has_pending": has_pending})
+        "questions": questions, "has_pending": any(question.practice_pending for question in questions),
+        "practice_completed": bool(current and current.is_completed)})
+
+
+def _practice_questions(student, lesson):
+    latest = LessonAnswer.objects.filter(
+        student=student, question_id=OuterRef("pk"), question_revision=OuterRef("revision"),
+    ).order_by("-created_at", "-id")
+    questions = list(lesson.questions.filter(active=True).annotate(
+        latest_answer_id=Subquery(latest.values("pk")[:1]),
+    ))
+    answers = LessonAnswer.objects.in_bulk([question.latest_answer_id for question in questions if question.latest_answer_id])
+    for question in questions:
+        answer = question.latest_answer = answers.get(question.latest_answer_id)
+        question.can_answer = True
+        question.practice_pending = False
+        if not answer:
+            continue
+        answer.question = question
+        rows = question.student_marking_rows()
+        scores = answer.criteria_scores if answer.status in (
+            LessonAnswer.Status.CORRECT, LessonAnswer.Status.INCORRECT) else []
+        if answer.reviewed_by_teacher and answer.score in (0, question.points):
+            # Older teacher actions changed only the total.
+            scores = [row["points"] if answer.score else 0 for row in rows]
+        question.marking_rows_display = [
+            {**row, "earned": scores[index] if index < len(scores) else None}
+            for index, row in enumerate(rows)
+        ]
+        question.can_answer = answer.can_retry
+        question.latest_answer_display = (question.options[int(answer.answer) - 1]
+                                          if question.kind == LessonQuestion.Kind.MCQ
+                                          and answer.answer in ("1", "2", "3", "4") else answer.answer)
+        question.practice_pending = (
+            answer.status in (LessonAnswer.Status.PENDING, LessonAnswer.Status.GRADING)
+            or answer.explanation_status in (LessonAnswer.ExplanationStatus.PENDING,
+                                              LessonAnswer.ExplanationStatus.GENERATING)
+        )
+    return questions
+
+
+@login_required
+@require_GET
+@never_cache
+def lesson_practice(request, course_id, section_id, lesson_id):
+    student = _student(request)
+    section = _visible_section(student, course_id, section_id)
+    lesson = get_object_or_404(section.lessons, pk=lesson_id)
+    questions = _practice_questions(student, lesson)
+    completed = LessonProgress.objects.filter(student=student, lesson=lesson, completed_at__isnull=False).exists()
+    return render(request, "courses/_practice_questions.html", {
+        "course": section.course, "section": section, "current": lesson, "questions": questions,
+        "has_pending": any(question.practice_pending for question in questions), "practice_completed": completed,
+    })
 
 
 def _question_for_student(student, course_id, section_id, lesson_id, question_id):
-    return get_object_or_404(LessonQuestion.objects.select_related("lesson__section__course"),
+    visible_questions = LessonQuestion.objects.filter(Section.publication_filter("lesson__section__"))
+    return get_object_or_404(visible_questions,
                              pk=question_id, lesson_id=lesson_id, lesson__section_id=section_id,
                              lesson__section__course_id=course_id, lesson__section__course__published=True,
                              lesson__section__course__grade=student.grade, active=True)
@@ -159,9 +196,13 @@ def submit_lesson_answer(request, course_id, section_id, lesson_id, question_id)
         if latest and not latest.can_retry:
             return _lesson_redirect(course_id, section_id, lesson_id, question_id)
         LessonProgress.objects.get_or_create(student=student, lesson_id=lesson_id)
-        answer = LessonAnswer.objects.create(student=student, question=question,
-                                             question_revision=question.revision, answer=answer_text)
-    if question.kind != LessonQuestion.Kind.OPEN:
+        inline = question.kind != LessonQuestion.Kind.OPEN
+        answer = LessonAnswer.objects.create(
+            student=student, question=question, question_revision=question.revision, answer=answer_text,
+            status=LessonAnswer.Status.GRADING if inline else LessonAnswer.Status.PENDING,
+            grading_started_at=timezone.now() if inline else None,
+        )
+    if inline:
         check_answer(answer)
     return _lesson_redirect(course_id, section_id, lesson_id, question_id)
 
@@ -175,6 +216,7 @@ def request_lesson_explanation(request, course_id, section_id, lesson_id, questi
     LessonAnswer.objects.filter(pk=answer_id, student=student, question=question,
                                 question_revision=question.revision, status=LessonAnswer.Status.INCORRECT,
                                 explanation_status__in=[LessonAnswer.ExplanationStatus.NONE,
-                                                        LessonAnswer.ExplanationStatus.ERROR]).update(
-        explanation_status=LessonAnswer.ExplanationStatus.PENDING, explanation="")
+                                                        LessonAnswer.ExplanationStatus.ERROR]).exclude(
+        review_reason=LessonAnswer.TEACHER_REVIEWED).update(
+            explanation_status=LessonAnswer.ExplanationStatus.PENDING, explanation="")
     return _lesson_redirect(course_id, section_id, lesson_id, question_id)
