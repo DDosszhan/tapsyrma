@@ -941,7 +941,7 @@ class AttemptAdmin(admin.ModelAdmin):
                 elif question.kind == Question.Kind.MCQ:
                     answer_text = option(answer)
                 elif question.kind == Question.Kind.OPEN:
-                    answer_text = format_trace_answer(answer) if is_trace_question(question) else answer
+                    answer_text = format_trace_answer(answer, question) if is_trace_question(question) else answer
                 elif question.kind == Question.Kind.CLOZE:
                     values = answer if isinstance(answer, list) else []
                     count = len(question.interaction.get("answers", []))
@@ -1105,7 +1105,7 @@ class GradeAppealAdmin(admin.ModelAdmin):
     def student_answer(self, obj):
         value = obj.attempt.answers.get(str(obj.question_id), "")
         if is_trace_question(obj.question) and isinstance(value, dict):
-            return format_html('<pre style="white-space:pre-wrap">{}</pre>', format_trace_answer(value))
+            return format_html('<pre style="white-space:pre-wrap">{}</pre>', format_trace_answer(value, obj.question))
         if obj.question.kind == Question.Kind.MCQ and isinstance(value, str) and value.isdecimal() and int(value) < len(obj.question.options):
             return obj.question.options[int(value)]
         def chosen(index):

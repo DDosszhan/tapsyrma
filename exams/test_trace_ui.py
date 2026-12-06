@@ -7,6 +7,7 @@ from django.templatetags.static import static
 from django.test import SimpleTestCase
 
 from .admin import GradeAppealAdmin
+from .trace_answers import trace_memory_address
 
 
 STEM = (
@@ -58,8 +59,20 @@ class TraceQuestionUiTests(SimpleTestCase):
         self.assertIn(f'<script type="module" src="{module_url}"></script>', html)
         self.assertNotIn("data-fullscreen-gate", html)
 
+        self.question.stem = STEM.replace("address 400", "address 420").replace(
+            "CMP #9 compares with 9", "CMP #12 compares with 12")
+        retake_html = render_to_string("exams/attempt.html", {
+            "attempt": self.attempt, "questions": [self.question],
+            "answers": {"42": ANSWER}, "preview": True,
+        })
+        self.assertIn("Contents of address 420", retake_html)
+        self.assertIn("CMP #12 compares with 12", retake_html)
+        self.assertIn('name="q_42_trace_0_memory"', retake_html)
+        self.assertNotIn("Value compared with 9", retake_html)
+
     def test_result_displays_filled_table_and_legacy_stays_plain_text(self):
         item = {"question": self.question, "answer": "readable text", "trace_answer": ANSWER,
+                "trace_memory_address": trace_memory_address(self.question),
                 "answer_rows": [], "grade": {"score": 6, "criteria": [1] * 6, "explanation": ""},
                 "appeal": None, "auto_pending": False, "can_add_note": False,
                 "map_status": "correct", "map_label": "full marks"}
@@ -73,6 +86,17 @@ class TraceQuestionUiTests(SimpleTestCase):
         self.assertIn("ACC reaches 9, so JPN does not jump and END runs.", html)
         self.assertNotIn("&#x27;version&#x27;", html)
         self.assertNotIn('aria-label="Editable trace table"', html)
+
+        self.question.stem = STEM.replace("address 400", "address 420").replace(
+            "CMP #9 compares with 9", "CMP #12 compares with 12")
+        item["trace_memory_address"] = trace_memory_address(self.question)
+        retake_html = render_to_string("exams/result.html", {
+            "exam": self.exam, "attempt": self.attempt, "items": [item],
+            "show_marking_details": False, "visibility_count": 0, "pending_review_count": 0,
+        })
+        self.assertIn("CMP #12 compares with 12", retake_html)
+        self.assertIn("memory[420]", retake_html)
+        self.assertNotIn("memory[400]", retake_html)
 
         self.question.interaction = {}
         legacy = render_to_string("exams/attempt.html", {

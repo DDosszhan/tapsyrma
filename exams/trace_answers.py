@@ -1,5 +1,7 @@
 """Input and grading text for the opt-in assembly trace table."""
 
+import re
+
 
 TRACE_LAYOUT = "trace_table_v1"
 TRACE_FIELDS = ("acc", "ix", "memory", "jump")
@@ -41,7 +43,20 @@ def read_trace_answer(post, question_id):
     return {"version": 1, "rows": rows, "comparison": comparison, "reason": reason}
 
 
-def format_trace_answer(answer):
+def trace_memory_address(question):
+    """Read the editable table's memory address from the question stem."""
+    if question is not None:
+        for line in question.stem.splitlines():
+            header = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if (len(header) == 5 and header[:3] == ["Iteration", "ACC", "IX"]
+                    and header[4] == "Does JPN jump?"):
+                match = re.fullmatch(r"Contents of address ([1-9][0-9]*)", header[3])
+                if match:
+                    return match.group(1)
+    return "400"  # Existing saved fixtures and callers without a question.
+
+
+def format_trace_answer(answer, question=None):
     """Keep old free-text answers; give structured answers readable AI evidence."""
     if not isinstance(answer, dict):
         return answer
@@ -50,6 +65,7 @@ def format_trace_answer(answer):
             or not isinstance(answer.get("comparison"), str) or not isinstance(answer.get("reason"), str)):
         raise ValueError("Invalid trace answer.")
     lines = ["(a) Trace immediately after JPN LOOP:"]
+    address = trace_memory_address(question)
     for number, row in enumerate(rows, 1):
         if (not isinstance(row, dict) or any(not isinstance(row.get(field), str) for field in TRACE_FIELDS)
                 or row["jump"] not in ("", "Yes", "No")):
@@ -58,7 +74,7 @@ def format_trace_answer(answer):
             lines.append(
                 f"Iteration {number}: accumulator value = {row['acc'] or '(blank)'}; "
                 f"index value = {row['ix'] or '(blank)'}; "
-                f"memory address 400 contents = {row['memory'] or '(blank)'}; "
+                f"memory address {address} contents = {row['memory'] or '(blank)'}; "
                 f"JPN jumps = {row['jump'] or '(blank)'}")
         else:
             lines.append(f"Iteration {number}: blank")

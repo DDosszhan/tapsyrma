@@ -83,7 +83,9 @@ def _validate_trace_layout(stem, reference):
             for table in tables)):
         raise ValidationError(f"{reference}: trace layout needs exactly two Markdown tables.")
     header, _, *rows = tables[1]
-    if (header != ["Iteration", "ACC", "IX", "Contents of address 400", "Does JPN jump?"]
+    if (len(header) != 5 or header[:3] != ["Iteration", "ACC", "IX"]
+            or not re.fullmatch(r"Contents of address [1-9][0-9]*", header[3])
+            or header[4] != "Does JPN jump?"
             or len(rows) != 3 or [row[0] for row in rows] !=
             ["1", "2, if executed", "3, if executed"]
             or any(any(cell for cell in row[1:]) for row in rows)):

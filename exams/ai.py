@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 
 from .fixed_questions import normalize_question
 from .models import Exam, ExamQuestionRule, Question
-from .trace_answers import format_trace_answer, is_trace_question
+from .trace_answers import format_trace_answer, is_trace_question, trace_memory_address
 
 
 def _object(properties):
@@ -261,11 +261,12 @@ def grade_open(question, answer):
         if not is_trace_question(question):
             raise ManualReviewRequired("Unsupported structured answer.")
         try:
-            formatted = format_trace_answer(answer)
+            formatted = format_trace_answer(answer, question)
         except ValueError as exc:
             raise ManualReviewRequired("The saved trace answer is invalid.") from exc
         labels = (("acc", "accumulator value = "), ("ix", "index value = "),
-                  ("memory", "memory address 400 contents = "), ("jump", "JPN jumps = "))
+                  ("memory", f"memory address {trace_memory_address(question)} contents = "),
+                  ("jump", "JPN jumps = "))
         evidence_fields = [(label, row[field]) for row in answer["rows"]
                            for field, label in labels if row[field]]
         evidence_fields.extend((label, answer[field]) for field, label in (

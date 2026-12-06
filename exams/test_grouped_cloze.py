@@ -42,6 +42,8 @@ class GroupedClozeTests(SimpleTestCase):
                      "stem": TRACE_STEM, "response_layout": "trace_table_v1"}
         open_row = normalize_question(open_data)
         self.assertEqual(open_row["interaction"], {"response_layout": "trace_table_v1"})
+        retake_stem = TRACE_STEM.replace("Contents of address 400", "Contents of address 420")
+        self.assertEqual(normalize_question({**open_data, "stem": retake_stem})["stem"], retake_stem)
         with self.assertRaisesMessage(ValidationError, "unsupported open-answer layout"):
             normalize_question({"slot": 1, "kind": "open", "points": 1,
                                 "stem": "Explain.", "response_layout": "unknown"})

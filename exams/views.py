@@ -21,7 +21,7 @@ from courses.models import Course
 
 from .models import Attempt, AttemptVisibilityEvent, Exam, GradeAppeal, Invitation, Question, SharedCode
 from .grading import AUTO_REVIEW_REASON
-from .trace_answers import format_trace_answer, is_trace_question, read_trace_answer
+from .trace_answers import format_trace_answer, is_trace_question, read_trace_answer, trace_memory_address
 
 
 EXAM_CLOSED_MESSAGE = "This exam is not open for new attempts."
@@ -452,7 +452,7 @@ def result(request, attempt_id=None):
         grade = attempt.grades.get(str(q.id))
         saved_answer = attempt.answers.get(str(q.id), "")
         trace_answer = saved_answer if is_trace_question(q) and isinstance(saved_answer, dict) else None
-        answer = format_trace_answer(saved_answer) if trace_answer is not None else saved_answer
+        answer = format_trace_answer(saved_answer, q) if trace_answer is not None else saved_answer
         answer_rows = []
         correct_rows = []
         if q.kind in ("cloze", "matching", "multiselect", "ordering"):
@@ -497,6 +497,7 @@ def result(request, attempt_id=None):
         else:
             map_status, map_label = "wrong", "points lost"
         items.append({"question": q, "answer": answer, "trace_answer": trace_answer,
+                      "trace_memory_address": trace_memory_address(q) if trace_answer is not None else None,
                       "answer_rows": answer_rows,
                       "correct_rows": correct_rows,
                       "grade": grade,

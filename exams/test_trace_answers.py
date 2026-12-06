@@ -5,7 +5,7 @@ from django.test import RequestFactory, SimpleTestCase
 
 from .ai import ManualReviewRequired, grade_open
 from .models import Question
-from .trace_answers import TRACE_LAYOUT, format_trace_answer
+from .trace_answers import TRACE_LAYOUT, format_trace_answer, trace_memory_address
 from .views import _read_answers
 
 
@@ -68,6 +68,30 @@ class TraceAnswerTests(SimpleTestCase):
             _read_answers(self.factory.post("/exam/save/", {"q_42_trace_3_acc": "6"}), [self.question])
         with self.assertRaises(ManualReviewRequired):
             grade_open(self.question, {"version": 1, "rows": []})
+
+    def test_memory_address_from_table_is_used_for_ai_evidence(self):
+        answer = {"version": 1, "rows": [
+            {"acc": "8", "ix": "1", "memory": "8", "jump": "Yes"},
+            {"acc": "", "ix": "", "memory": "", "jump": ""},
+            {"acc": "", "ix": "", "memory": "", "jump": ""},
+        ], "comparison": "ACC", "reason": "The loop stops."}
+        for address, compared in (("400", "9"), ("420", "12")):
+            with self.subTest(address=address):
+                self.question.stem = (
+                    f"| Iteration | ACC | IX | Contents of address {address} | Does JPN jump? |\n"
+                    f"State which value CMP #{compared} compares with {compared}."
+                )
+                self.assertEqual(trace_memory_address(self.question), address)
+                expected = f"memory address {address} contents = 8"
+                self.assertIn(expected, format_trace_answer(answer, self.question))
+                result = {"criteria": [{"score": 1, "evidence": expected}],
+                          "needs_review": False, "review_reason": "", "feedback": "", "suggestion": ""}
+                with patch("exams.ai.structured_response", return_value=result) as model:
+                    self.assertEqual(grade_open(self.question, answer)["score"], 1)
+                self.assertEqual(model.call_count, 1)
+                submitted = json.loads(model.call_args.args[3])
+                self.assertIn(expected, submitted["student_answer"])
+                self.assertIn(f"CMP #{compared}", submitted["question"])
 
     def test_legacy_open_answer_stays_a_string(self):
         legacy = Question(id=42, kind=Question.Kind.OPEN, points=6, stem="Explain a trace.")
