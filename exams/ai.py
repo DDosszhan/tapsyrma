@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from .fixed_questions import normalize_question
 from .models import Exam, ExamQuestionRule, Question
 from .trace_answers import format_trace_answer, is_trace_question, trace_memory_address
+from .part_answers import format_parts_answer, is_parts_question
 
 
 def _object(properties):
@@ -258,19 +259,24 @@ def grade_open(question, answer):
     entered_values = None
     evidence_fields = []
     if isinstance(answer, dict):
-        if not is_trace_question(question):
-            raise ManualReviewRequired("Unsupported structured answer.")
         try:
-            formatted = format_trace_answer(answer, question)
+            if is_trace_question(question):
+                formatted = format_trace_answer(answer, question)
+                labels = (("acc", "accumulator value = "), ("ix", "index value = "),
+                          ("memory", f"memory address {trace_memory_address(question)} contents = "),
+                          ("jump", "JPN jumps = "))
+                evidence_fields = [(label, row[field]) for row in answer["rows"]
+                                   for field, label in labels if row[field]]
+                evidence_fields.extend((label, answer[field]) for field, label in (
+                    ("comparison", "Compared value: "), ("reason", "Why the program stops: ")) if answer[field])
+            elif is_parts_question(question):
+                formatted = format_parts_answer(answer, question)
+                evidence_fields = [(f"({part['key']}) ", answer[part["key"]])
+                                   for part in question.interaction["parts"] if answer[part["key"]]]
+            else:
+                raise ManualReviewRequired("Unsupported structured answer.")
         except ValueError as exc:
-            raise ManualReviewRequired("The saved trace answer is invalid.") from exc
-        labels = (("acc", "accumulator value = "), ("ix", "index value = "),
-                  ("memory", f"memory address {trace_memory_address(question)} contents = "),
-                  ("jump", "JPN jumps = "))
-        evidence_fields = [(label, row[field]) for row in answer["rows"]
-                           for field, label in labels if row[field]]
-        evidence_fields.extend((label, answer[field]) for field, label in (
-            ("comparison", "Compared value: "), ("reason", "Why the program stops: ")) if answer[field])
+            raise ManualReviewRequired("The saved structured answer is invalid.") from exc
         entered_values = [value for _, value in evidence_fields]
         if any(re.search(r"(?im)^\s*(?:system|developer|assistant)\s*:", value)
                for value in entered_values):

@@ -18,6 +18,10 @@ export function initExamAttempt(shell, fullscreen) {
   }
 
   function hasAnswer(question) {
+    if (question.dataset.openPartsAnswer) {
+      const fields = [...question.querySelectorAll('.open-part input[type=text], .open-part textarea')];
+      return fields.length > 0 && fields.every(element => element.value.trim());
+    }
     if (question.dataset.traceAnswer) {
       return [...question.querySelectorAll('input[type=text], select, textarea')]
         .some(element => element.value.trim());

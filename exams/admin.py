@@ -28,6 +28,7 @@ from .regrade import enqueue_regrade
 from .student_import import read_student_emails
 from .syllabus import extract_syllabus_text, validate_syllabus_file
 from .trace_answers import format_trace_answer, is_trace_question
+from .part_answers import format_parts_answer, is_parts_question
 
 
 def new_code():
@@ -263,6 +264,8 @@ class FixedQuestionForm(forms.ModelForm):
                 if cleaned["kind"] == Question.Kind.CLOZE else [],
                 "response_layout": (self.instance.interaction or {}).get("response_layout", "")
                 if cleaned["kind"] == Question.Kind.OPEN else "",
+                "response_parts": (self.instance.interaction or {}).get("parts", [])
+                if cleaned["kind"] == Question.Kind.OPEN else [],
                 "subtopic_explanation": cleaned.get("subtopic_explanation"),
                 "answer_explanation": cleaned.get("answer_explanation"),
                 "requires_image": cleaned.get("requires_image"),
@@ -941,7 +944,9 @@ class AttemptAdmin(admin.ModelAdmin):
                 elif question.kind == Question.Kind.MCQ:
                     answer_text = option(answer)
                 elif question.kind == Question.Kind.OPEN:
-                    answer_text = format_trace_answer(answer, question) if is_trace_question(question) else answer
+                    answer_text = (format_trace_answer(answer, question) if is_trace_question(question)
+                                   else format_parts_answer(answer, question) if is_parts_question(question)
+                                   else answer)
                 elif question.kind == Question.Kind.CLOZE:
                     values = answer if isinstance(answer, list) else []
                     count = len(question.interaction.get("answers", []))
@@ -1104,8 +1109,10 @@ class GradeAppealAdmin(admin.ModelAdmin):
     @admin.display(description="Student answer")
     def student_answer(self, obj):
         value = obj.attempt.answers.get(str(obj.question_id), "")
-        if is_trace_question(obj.question) and isinstance(value, dict):
-            return format_html('<pre style="white-space:pre-wrap">{}</pre>', format_trace_answer(value, obj.question))
+        if isinstance(value, dict) and (is_trace_question(obj.question) or is_parts_question(obj.question)):
+            formatted = (format_trace_answer(value, obj.question) if is_trace_question(obj.question)
+                         else format_parts_answer(value, obj.question))
+            return format_html('<pre style="white-space:pre-wrap">{}</pre>', formatted)
         if obj.question.kind == Question.Kind.MCQ and isinstance(value, str) and value.isdecimal() and int(value) < len(obj.question.options):
             return obj.question.options[int(value)]
         def chosen(index):

@@ -273,16 +273,29 @@ def normalize_question(data, *, reference="Question"):
     if cloze_group_sizes and kind != "cloze":
         raise ValidationError(f"{reference}: cloze groups require a fill-in-the-blanks question.")
     response_layout = _text(data.get("response_layout"))
-    if response_layout and (kind != "open" or response_layout != "trace_table_v1"):
+    if response_layout and (kind != "open" or response_layout not in ("trace_table_v1", "open_parts_v1")):
         raise ValidationError(f"{reference}: unsupported open-answer layout.")
+    response_parts = data.get("response_parts") or []
+    if response_layout == "open_parts_v1":
+        if (not isinstance(response_parts, list) or not 2 <= len(response_parts) <= 5
+                or any(not isinstance(part, dict) or set(part) != {"key", "multiline"}
+                       or part["key"] != chr(ord("a") + index)
+                       or type(part["multiline"]) is not bool
+                       for index, part in enumerate(response_parts))):
+            raise ValidationError(f"{reference}: open answer parts must be consecutive (a) through (e).")
+    elif response_parts:
+        raise ValidationError(f"{reference}: answer parts require the open-parts layout.")
     grading_mode = _text(data.get("grading_mode") or "ai").lower()
     if grading_mode not in ("ai", "manual"):
         raise ValidationError(f"{reference}: grading mode must be 'ai' or 'manual'.")
     stem = _text(data.get("stem"))
     if not stem:
         raise ValidationError(f"{reference}: question text is required.")
-    if response_layout:
+    if response_layout == "trace_table_v1":
         _validate_trace_layout(stem, reference)
+    if response_layout == "open_parts_v1" and re.findall(r"(?m)^\(([a-e])\)\s", stem) != [
+            part["key"] for part in response_parts]:
+        raise ValidationError(f"{reference}: question text must contain each labeled answer part in order.")
     subtopic = _text(data.get("subtopic"))
     if len(subtopic) > 200:
         raise ValidationError(f"{reference}: topic is longer than 200 characters.")
@@ -335,6 +348,8 @@ def normalize_question(data, *, reference="Question"):
             rubric = [{"criterion": "Correct and complete answer", "points": points}]
         if response_layout:
             interaction = {"response_layout": response_layout}
+            if response_layout == "open_parts_v1":
+                interaction["parts"] = response_parts
     image_flag = data.get("requires_image", False)
     if isinstance(image_flag, str):
         image_flag = image_flag.strip().lower()
@@ -382,6 +397,7 @@ def validate_stored_questions(exam):
             "answer_items": answer_items_from_question(question),
             "cloze_group_sizes": (question.interaction or {}).get("group_sizes", []),
             "response_layout": (question.interaction or {}).get("response_layout", ""),
+            "response_parts": (question.interaction or {}).get("parts", []),
             "selection_rule": (question.interaction or {}).get("selection_rule", ""),
             "ordering_rule": (question.interaction or {}).get("scoring_rule", "")
             if question.kind == "ordering" else "",

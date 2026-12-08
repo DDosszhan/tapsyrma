@@ -22,6 +22,7 @@ from courses.models import Course
 from .models import Attempt, AttemptVisibilityEvent, Exam, GradeAppeal, Invitation, Question, SharedCode
 from .grading import AUTO_REVIEW_REASON
 from .trace_answers import format_trace_answer, is_trace_question, read_trace_answer, trace_memory_address
+from .part_answers import format_parts_answer, is_parts_question, read_parts_answer
 
 
 EXAM_CLOSED_MESSAGE = "This exam is not open for new attempts."
@@ -329,6 +330,9 @@ def _read_answers(request, questions, *, final=False):
         if is_trace_question(q):
             answers[str(q.id)] = read_trace_answer(request.POST, q.id)
             continue
+        if is_parts_question(q):
+            answers[str(q.id)] = read_parts_answer(request.POST, q)
+            continue
         answer = request.POST.get(f"q_{q.id}", "").strip()
         if q.kind == "mcq":
             if answer not in ("", "0", "1", "2", "3"):
@@ -452,7 +456,8 @@ def result(request, attempt_id=None):
         grade = attempt.grades.get(str(q.id))
         saved_answer = attempt.answers.get(str(q.id), "")
         trace_answer = saved_answer if is_trace_question(q) and isinstance(saved_answer, dict) else None
-        answer = format_trace_answer(saved_answer, q) if trace_answer is not None else saved_answer
+        answer = (format_trace_answer(saved_answer, q) if trace_answer is not None
+                  else format_parts_answer(saved_answer, q) if is_parts_question(q) else saved_answer)
         answer_rows = []
         correct_rows = []
         if q.kind in ("cloze", "matching", "multiselect", "ordering"):

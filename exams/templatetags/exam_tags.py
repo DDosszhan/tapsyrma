@@ -11,7 +11,7 @@ register = template.Library()
 
 @register.filter
 def dict_get(mapping, key):
-    return mapping.get(str(key), "")
+    return mapping.get(str(key), "") if isinstance(mapping, dict) else ""
 
 
 @register.filter
