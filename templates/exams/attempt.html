@@ -76,7 +76,7 @@ pre.question-table-scroll,.question-code{white-space:pre}
 .exam-reference-content{position:absolute;right:0;top:calc(100% + 8px);box-sizing:border-box;width:min(600px,100%);max-height:70vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:white;border:1px solid #d6dfe9;border-radius:10px;padding:16px;box-shadow:0 5px 24px #17203326;font-weight:400}
 @media(max-width:600px){.exam-toolbar .exam-timer{font-size:.95rem}.exam-reference summary{font-size:.9rem;padding:8px}}
 [data-exam-questions][hidden],[data-exam-reference][hidden]{display:none}
-</style><script type="module" src="{% static 'exams/exam-fullscreen.js' %}"></script>{% endblock %}
+</style><script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=2"></script>{% endblock %}
 {% block content %}
 <div data-exam-shell>
 {% if not preview %}{% include "exams/fullscreen_gate.html" %}{% endif %}

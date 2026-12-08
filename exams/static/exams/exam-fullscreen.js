@@ -1,6 +1,10 @@
-import {initExamAttempt} from './attempt.js';
+import {initExamAttempt} from './attempt.js?v=2';
 
 const root = document.documentElement;
+// iPad can report a desktop user agent and use a trackpad as its primary pointer.
+const touchExam = matchMedia('(pointer: coarse)').matches ||
+  /\b(iPad|iPhone|iPod|Android)\b/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const unavailable = 'This browser cannot open the exam in full screen. Use a compatible browser or device.';
 const denied = 'Full screen could not be opened. Try again or switch to a compatible browser.';
 
@@ -20,13 +24,20 @@ async function enterFullscreen() {
 function mountAttempt(shell, startedInFullscreen = false) {
   const gate = shell.querySelector('[data-fullscreen-gate]');
   if (!gate) {
-    initExamAttempt(shell, null);
+    initExamAttempt(shell);
+    return;
+  }
+
+  const protectedBlocks = shell.querySelectorAll('[data-exam-questions], [data-exam-reference]');
+  if (touchExam) {
+    gate.hidden = true;
+    for (const block of protectedBlocks) block.hidden = false;
+    initExamAttempt(shell);
     return;
   }
 
   const button = gate.querySelector('button');
   const message = gate.querySelector('[data-fullscreen-error]');
-  const protectedBlocks = shell.querySelectorAll('[data-exam-questions], [data-exam-reference]');
   const listeners = [];
   let active = isFullscreen();
 
@@ -68,6 +79,14 @@ function mountAttempt(shell, startedInFullscreen = false) {
 function mountStart(form) {
   const setup = form.closest('[data-exam-setup]');
   const button = form.querySelector('button');
+  if (touchExam) {
+    setup.querySelector('[data-exam-start-instructions]').textContent =
+      'The timer starts when you select Start exam. Stay on this tab until you submit.';
+    button.textContent = 'Start exam';
+    button.disabled = false;
+    return;
+  }
+
   const message = setup.querySelector('[data-exam-start-message]');
   button.disabled = !supportsFullscreen();
   if (button.disabled) message.textContent = unavailable;

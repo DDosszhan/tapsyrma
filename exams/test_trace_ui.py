@@ -55,7 +55,7 @@ class TraceQuestionUiTests(SimpleTestCase):
         self.assertNotIn('name="q_42"', html)
         self.assertNotIn("Tables above are read-only", html)
         self.assertIn(".trace-answer-table tbody tr{display:grid", html)
-        module_url = static("exams/exam-fullscreen.js")
+        module_url = static("exams/exam-fullscreen.js") + "?v=2"
         self.assertIn(f'<script type="module" src="{module_url}"></script>', html)
         self.assertNotIn("data-fullscreen-gate", html)
 

@@ -1,12 +1,13 @@
 {% extends "exams/base.html" %}{% load static %}
-{% block extra_head %}<script type="module" src="{% static 'exams/exam-fullscreen.js' %}"></script>{% endblock %}
+{% block extra_head %}<script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=2"></script>{% endblock %}
 {% block content %}
 <section data-exam-setup>
 <h1>{{ invitation.exam.title }}</h1><p>{{ invitation.student.name }} · {{ invitation.exam.subject }} · {{ invitation.exam.get_grade_display }} · {{ invitation.exam.assessment_style }} format</p>
-<p>{{ invitation.exam.question_count }} question{{ invitation.exam.question_count|pluralize }}, {{ invitation.exam.total_points }} points, {{ invitation.exam.duration_minutes }} minutes. The timer starts after you enter full screen. If you leave full screen, the questions are hidden and the exit is recorded.</p>
+<p>{{ invitation.exam.question_count }} question{{ invitation.exam.question_count|pluralize }}, {{ invitation.exam.total_points }} points, {{ invitation.exam.duration_minutes }} minutes.</p>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if expired %}<p class="error">The start deadline has passed.</p>
 {% elif invitation.variant_status == "ready" %}
+  <p data-exam-start-instructions>The timer starts after you enter full screen. If you leave full screen, the questions are hidden and the exit is recorded.</p>
   <form method="post" action="{% url 'exam_session' %}" data-exam-start>
     {% csrf_token %}
     <button type="submit" disabled>Start exam in full screen</button>

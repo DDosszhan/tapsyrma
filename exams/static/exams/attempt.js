@@ -1,4 +1,4 @@
-export function initExamAttempt(shell, fullscreen) {
+export function initExamAttempt(shell, fullscreen = null) {
   const content = shell.querySelector('[data-exam-content]');
   const preview = content.dataset.preview === 'true';
   const form = content.querySelector('#answers');
@@ -79,7 +79,7 @@ export function initExamAttempt(shell, fullscreen) {
   form.addEventListener('input', scheduleSave);
   form.addEventListener('change', scheduleSave);
   form.addEventListener('submit', event => {
-    if (preview || !fullscreen.isActive()) {
+    if (preview || (fullscreen && !fullscreen.isActive())) {
       event.preventDefault();
       return;
     }
@@ -103,12 +103,11 @@ export function initExamAttempt(shell, fullscreen) {
 
   function trackExamFocus() {
     const url = form.dataset.visibilityUrl;
-    const touchPrimary = window.matchMedia('(pointer: coarse)');
     const storageKey = `exam-focus:${form.elements.attempt_id.value}`;
     const pendingReturns = new Set();
     let awayId = null;
     let reporting = false;
-    let hasEnteredFullscreen = fullscreen.startedInFullscreen || fullscreen.isActive();
+    let canTrackDeparture = !fullscreen || fullscreen.startedInFullscreen || fullscreen.isActive();
 
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey));
@@ -137,7 +136,7 @@ export function initExamAttempt(shell, fullscreen) {
       return data;
     }
     function markAway() {
-      if (!hasEnteredFullscreen || leavingExam || awayId) return;
+      if (!canTrackDeparture || leavingExam || awayId) return;
       awayId = crypto.randomUUID();
       saveTrackingState();
       const body = eventData('hidden', awayId);
@@ -174,8 +173,8 @@ export function initExamAttempt(shell, fullscreen) {
       }
     }
     function markReturn() {
-      if (leavingExam || !fullscreen.isActive() || document.hidden ||
-          (!touchPrimary.matches && !document.hasFocus())) return;
+      if (leavingExam || document.hidden ||
+          (fullscreen && (!fullscreen.isActive() || !document.hasFocus()))) return;
       if (awayId) {
         pendingReturns.add(awayId);
         awayId = null;
@@ -183,29 +182,29 @@ export function initExamAttempt(shell, fullscreen) {
       }
       reportReturns();
     }
-    fullscreen.onChange(active => {
-      if (active) {
-        hasEnteredFullscreen = true;
-        markReturn();
-      } else {
-        markAway();
-      }
-    });
-    // A touch keyboard can blur a visible page. Touch-first devices use lifecycle events instead.
-    window.addEventListener('blur', () => {
-      if (!touchPrimary.matches) markAway();
-    });
+    if (fullscreen) {
+      fullscreen.onChange(active => {
+        if (active) {
+          canTrackDeparture = true;
+          markReturn();
+        } else {
+          markAway();
+        }
+      });
+      window.addEventListener('blur', markAway);
+      window.addEventListener('pagehide', markAway);
+      document.addEventListener('freeze', markAway);
+    }
+    // On tablets, keyboard and browser controls can blur the visible exam page.
     window.addEventListener('focus', markReturn);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) markAway();
       else markReturn();
     });
-    window.addEventListener('pagehide', markAway);
     window.addEventListener('pageshow', markReturn);
-    document.addEventListener('freeze', markAway);
     document.addEventListener('resume', markReturn);
     window.addEventListener('online', markReturn);
-    if (fullscreen.isActive()) markReturn();
+    if (!fullscreen || fullscreen.isActive()) markReturn();
     else markAway();
   }
   if (!preview) {
