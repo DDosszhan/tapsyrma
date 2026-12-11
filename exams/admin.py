@@ -260,6 +260,8 @@ class FixedQuestionForm(forms.ModelForm):
                 if cleaned["kind"] == Question.Kind.MULTISELECT else "",
                 "ordering_rule": (self.instance.interaction or {}).get("scoring_rule", "")
                 if cleaned["kind"] == Question.Kind.ORDERING else "",
+                "matching_rule": (self.instance.interaction or {}).get("scoring_rule", "")
+                if cleaned["kind"] == Question.Kind.MATCHING else "",
                 "cloze_group_sizes": (self.instance.interaction or {}).get("group_sizes", [])
                 if cleaned["kind"] == Question.Kind.CLOZE else [],
                 "response_layout": (self.instance.interaction or {}).get("response_layout", "")

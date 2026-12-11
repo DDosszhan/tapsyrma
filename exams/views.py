@@ -319,7 +319,8 @@ def _read_answers(request, questions, *, final=False):
                 elif value and not _valid_index(value, len(q.options)):
                     raise ValueError("Invalid option.")
                 values.append(value)
-            if q.kind in ("matching", "ordering"):
+            if q.kind == "ordering" or (q.kind == "matching" and
+                                          interaction.get("scoring_rule") != "classification_2_of_4"):
                 chosen = [value for value in values if value]
                 if len(chosen) != len(set(chosen)):
                     raise ValueError("Use each option only once.")

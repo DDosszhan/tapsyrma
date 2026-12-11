@@ -39,8 +39,16 @@ def grade_structured(question, answer):
                 "explanation": f"{score} of {question.points} points for the selected options."}
     if question.kind == "ordering":
         rule = question.interaction.get("scoring_rule", "")
-        if rule not in ("", "exact_only"):
+        if rule not in ("", "exact_only", "paired_2_of_4"):
             raise ValueError("The ordering scoring rule is invalid.")
+        if rule == "paired_2_of_4":
+            expected = question.interaction["answers"]
+            if question.points != 2 or len(expected) != 4 or len(answer) != 4 or len(question.rubric) != 1:
+                raise ValueError("The ordering key or answer is invalid.")
+            correct = [value == str(index) for value, index in zip(answer, expected)]
+            score = 2 if all(correct) else int(all(correct[:2]) or all(correct[2:]))
+            return {"score": score, "criteria": [score],
+                    "explanation": f"{score} of 2 points for the order."}
         if rule == "exact_only":
             expected = question.interaction["answers"]
             if len(answer) != len(expected) or len(question.rubric) != 1:
@@ -78,6 +86,14 @@ def grade_structured(question, answer):
         return {"score": sum(scores), "criteria": scores,
                 "explanation": " ".join(f"Part {index}: {'correct' if score else 'incorrect'}."
                                        for index, score in enumerate(scores, 1))}
+    if question.kind == "matching" and question.interaction.get("scoring_rule") == "classification_2_of_4":
+        expected = question.interaction["answers"]
+        if question.points != 2 or len(expected) != 4 or len(answer) != 4 or len(question.rubric) != 1:
+            raise ValueError("The classification key or answer is invalid.")
+        correct = sum(value == str(index) for value, index in zip(answer, expected))
+        score = 2 if correct == 4 else int(correct >= 2)
+        return {"score": score, "criteria": [score],
+                "explanation": f"{correct} of 4 classifications correct; {score} of 2 points."}
     if len(answer) != len(question.rubric):
         raise ValueError("The saved answer does not match the question parts.")
     if question.kind == "cloze":

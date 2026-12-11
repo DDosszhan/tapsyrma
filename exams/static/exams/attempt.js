@@ -49,7 +49,8 @@ export function initExamAttempt(shell, fullscreen = null) {
   }
 
   function scheduleSave(event) {
-    if (event.target.matches('select.matching-select') && event.target.value) {
+    if (event.target.matches('select.matching-select') && event.target.value &&
+        !event.target.closest('[data-repeatable-matching]')) {
       event.target.closest('.question').querySelectorAll('select.matching-select').forEach(other => {
         if (other !== event.target && other.value === event.target.value) other.value = '';
       });

@@ -11,7 +11,7 @@ from .syllabus import extract_syllabus_text
 XLSX_COLUMNS = (
     "number", "kind", "grading_mode", "points", "topic", "question", "answer_items", "requires_image", "option_1", "option_2",
     "option_3", "option_4", "correct_option", "criteria", "model_answer",
-    "topic_explanation", "answer_explanation", "ordering_rule", "cloze_group_sizes",
+    "topic_explanation", "answer_explanation", "ordering_rule", "matching_rule", "cloze_group_sizes",
 )
 MAX_QUESTIONS = 1000
 MAX_STRUCTURED_ITEMS = 100
@@ -93,7 +93,7 @@ def _validate_trace_layout(stem, reference):
 
 
 def _structured_answer(kind, stem, points, value, reference, options_hint=None, ordering_rule="",
-                       cloze_group_sizes=None, custom_rubric=None):
+                       matching_rule="", cloze_group_sizes=None, custom_rubric=None):
     if points > MAX_STRUCTURED_ITEMS:
         raise ValidationError(f"{reference}: use no more than {MAX_STRUCTURED_ITEMS} answer items.")
     lines = [_text(line) for line in _text(value).splitlines() if _text(line)]
@@ -102,6 +102,9 @@ def _structured_answer(kind, stem, points, value, reference, options_hint=None, 
     if ordering_rule == "exact_only" and kind == "ordering":
         if not 3 <= len(lines) <= MAX_STRUCTURED_ITEMS:
             raise ValidationError(f"{reference}: exact-only ordering needs 3 to {MAX_STRUCTURED_ITEMS} items.")
+    elif ordering_rule == "paired_2_of_4" or matching_rule == "classification_2_of_4":
+        if points != 2 or len(lines) != 4:
+            raise ValidationError(f"{reference}: this scoring rule needs four items worth two points.")
     elif exact_cloze or grouped_cloze:
         if len(lines) > MAX_STRUCTURED_ITEMS:
             raise ValidationError(f"{reference}: use no more than {MAX_STRUCTURED_ITEMS} answer items.")
@@ -146,7 +149,7 @@ def _structured_answer(kind, stem, points, value, reference, options_hint=None, 
         return interaction, [], rubric, model_answer
 
     if kind == "ordering":
-        if points < 3:
+        if points < 3 and ordering_rule != "paired_2_of_4":
             raise ValidationError(f"{reference}: ordering needs at least three items and three points.")
         if len({_key(item) for item in lines}) != len(lines):
             raise ValidationError(f"{reference}: ordering needs different nonempty items.")
@@ -158,7 +161,9 @@ def _structured_answer(kind, stem, points, value, reference, options_hint=None, 
             if options == lines:
                 options = options[1:] + options[:1]
         answers = [options.index(item) for item in lines]
-        rubric = ([{"criterion": "All items in the correct order", "points": points}]
+        rubric = ([{"criterion": "Complete correct order: 2 points; otherwise 1 point if the first two or last two positions are correct; otherwise 0 points", "points": 2}]
+                  if ordering_rule == "paired_2_of_4" else
+                  [{"criterion": "All items in the correct order", "points": points}]
                   if ordering_rule == "exact_only" else
                   [{"criterion": f"Position {index}: {item}", "points": 1}
                    for index, item in enumerate(lines, 1)])
@@ -180,9 +185,20 @@ def _structured_answer(kind, stem, points, value, reference, options_hint=None, 
         pairs.append((left, right))
     left_items = [left for left, _ in pairs]
     right_items = [right for _, right in pairs]
-    if (len({_key(item) for item in left_items}) != points
-            or len({_key(item) for item in right_items}) != points):
+    classification = matching_rule == "classification_2_of_4"
+    if (len({_key(item) for item in left_items}) != len(left_items)
+            or len({_key(item) for item in right_items}) != (2 if classification else points)):
         raise ValidationError(f"{reference}: matching needs unique items on each side.")
+    if classification:
+        categories = list(dict.fromkeys(right_items))
+        if len(options_hint) == 2 and set(options_hint) == set(categories):
+            options = list(options_hint)
+        else:
+            options = categories
+        answers = [options.index(right) for right in right_items]
+        rubric = [{"criterion": "Four correct classifications: 2 points; two or three correct: 1 point; zero or one correct: 0 points", "points": 2}]
+        model_answer = "\n".join(f"{left} → {right}" for left, right in pairs)
+        return {"left": left_items, "answers": answers, "scoring_rule": matching_rule}, options, rubric, model_answer
     if len(options_hint) == points and set(options_hint) == set(right_items):
         options = list(options_hint)
     else:
@@ -264,8 +280,11 @@ def normalize_question(data, *, reference="Question"):
     if kind != "multiselect" and selection_rule:
         raise ValidationError(f"{reference}: selection rule requires a multiselect question.")
     ordering_rule = _text(data.get("ordering_rule"))
-    if ordering_rule and (kind != "ordering" or ordering_rule != "exact_only"):
+    if ordering_rule and (kind != "ordering" or ordering_rule not in ("exact_only", "paired_2_of_4")):
         raise ValidationError(f"{reference}: unsupported ordering rule.")
+    matching_rule = _text(data.get("matching_rule"))
+    if matching_rule and (kind != "matching" or matching_rule != "classification_2_of_4"):
+        raise ValidationError(f"{reference}: unsupported matching rule.")
     group_input = data.get("cloze_group_sizes")
     group_values = (group_input if isinstance(group_input, list) else _text(group_input).split(",")
                     if _text(group_input) else [])
@@ -306,7 +325,7 @@ def normalize_question(data, *, reference="Question"):
         interaction, options, rubric, model_answer = _structured_answer(
             kind, stem, points, data.get("answer_items"), reference,
             (data.get("options_hint") or data.get("options")) if kind == "ordering" else data.get("options"),
-            ordering_rule, cloze_group_sizes, data.get("rubric"))
+            ordering_rule, matching_rule, cloze_group_sizes, data.get("rubric"))
         correct_option = 0
     elif kind == "multiselect":
         if grading_mode == "manual":
@@ -401,6 +420,8 @@ def validate_stored_questions(exam):
             "selection_rule": (question.interaction or {}).get("selection_rule", ""),
             "ordering_rule": (question.interaction or {}).get("scoring_rule", "")
             if question.kind == "ordering" else "",
+            "matching_rule": (question.interaction or {}).get("scoring_rule", "")
+            if question.kind == "matching" else "",
             "subtopic_explanation": question.subtopic_explanation,
             "answer_explanation": question.answer_explanation,
             "requires_image": question.requires_image,
@@ -446,6 +467,7 @@ def _read_xlsx(upload):
                 "stem": record.get("question"), "options": options,
                 "answer_items": record.get("answer_items"),
                 "ordering_rule": record.get("ordering_rule"),
+                "matching_rule": record.get("matching_rule"),
                 "cloze_group_sizes": record.get("cloze_group_sizes"),
                 "requires_image": record.get("requires_image"),
                 "correct_option_number": record.get("correct_option"),

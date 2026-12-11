@@ -59,6 +59,7 @@ pre.question-table-scroll,.question-code{white-space:pre}
 .exam-questions .matching-choices--lettered{list-style:none;padding-left:0}
 .exam-questions .matching-choices li{margin:6px 0;overflow-wrap:anywhere}
 .exam-questions .matching-select{display:block;width:170px}
+.exam-questions [data-repeatable-matching] .matching-select{width:min(100%,260px)}
 .exam-questions input[type=radio]{accent-color:#124ab3}.exam-questions label{padding:6px 0}
 .exam-actions{background:white;border:1px solid #d6dfe9;border-radius:10px;padding:20px;margin-top:20px}
 .exam-actions p{margin-top:0}
@@ -91,7 +92,7 @@ pre.question-table-scroll,.question-code{white-space:pre}
 <div class="exam-layout" data-exam-questions{% if not preview %} hidden{% endif %}>
 {% if preview %}<div id="answers" class="exam-questions">{% else %}<form id="answers" class="exam-questions live-exam" method="post" action="{% url 'exam_submit' %}" data-result-url="{% url 'exam_result_history' attempt.pk %}" data-save-url="{% url 'exam_save' %}" data-visibility-url="{% url 'exam_visibility' %}">{% csrf_token %}
 <input type="hidden" name="attempt_id" value="{{ attempt.pk }}">{% endif %}
-{% for q in questions %}<section class="question" id="question-{{ q.id }}" data-question="{{ q.id }}" {% if q.kind == "multiselect" %}data-max-choices="{{ q.points }}"{% if q.interaction.selection_rule == "exact_correct_only" %} data-exact-choices="{{ q.points }}"{% endif %}{% endif %}{% if q.kind == "open" and q.interaction.response_layout == "trace_table_v1" %} data-trace-answer="1"{% elif q.kind == "open" and q.interaction.response_layout == "open_parts_v1" %} data-open-parts-answer="1"{% endif %} tabindex="-1"><span class="points">{{ q.points }} point{{ q.points|pluralize }}</span>
+{% for q in questions %}<section class="question" id="question-{{ q.id }}" data-question="{{ q.id }}" {% if q.kind == "multiselect" %}data-max-choices="{{ q.points }}"{% if q.interaction.selection_rule == "exact_correct_only" %} data-exact-choices="{{ q.points }}"{% endif %}{% endif %}{% if q.kind == "matching" and q.interaction.scoring_rule == "classification_2_of_4" %}data-repeatable-matching="1"{% endif %}{% if q.kind == "open" and q.interaction.response_layout == "trace_table_v1" %} data-trace-answer="1"{% elif q.kind == "open" and q.interaction.response_layout == "open_parts_v1" %} data-open-parts-answer="1"{% endif %} tabindex="-1"><span class="points">{{ q.points }} point{{ q.points|pluralize }}</span>
 <h2>Question {{ forloop.counter }}</h2>
 {% render_question_stem q %}
 {% if q.image %}<img class="question-image" src="{% url 'exam_question_image' q.id %}" alt="Diagram for question {{ forloop.counter }}"><details class="diagram-detail"><summary>View larger diagram</summary><p class="muted">Scroll sideways to inspect the diagram.</p><div class="diagram-pan"><img src="{% url 'exam_question_image' q.id %}" alt="Enlarged diagram for question {{ forloop.counter }}"></div></details>{% endif %}
@@ -99,11 +100,12 @@ pre.question-table-scroll,.question-code{white-space:pre}
 <label><input type="radio" name="q_{{ q.id }}" value="{{ forloop.counter0 }}" {% if answers|dict_get:q.id == forloop.counter0|stringformat:"s" %}checked{% endif %}> {{ option }}</label>
 {% endfor %}{% elif q.kind == "multiselect" %}<p>{% if q.interaction.selection_rule == "exact_correct_only" %}Select exactly{% else %}Select up to{% endif %} {{ q.points }} options.</p>{% for option in q.options %}
 <label><input type="checkbox" name="q_{{ q.id }}_{{ forloop.counter0 }}" value="1" {% if answers|dict_get:q.id|has_index:forloop.counter0 %}checked{% endif %}> {{ option }}</label>
-{% endfor %}{% elif q.kind == "matching" %}<p>Choose the {% if q.options|lettered_matching %}lettered{% else %}numbered{% endif %} option for each item:</p>
+{% endfor %}{% elif q.kind == "matching" %}{% if q.interaction.scoring_rule == "classification_2_of_4" %}<p>Choose a category for each item:</p>{% else %}<p>Choose the {% if q.options|lettered_matching %}lettered{% else %}numbered{% endif %} option for each item:</p>
 <ol class="matching-choices{% if q.options|lettered_matching %} matching-choices--lettered{% endif %}" role="list" id="choices-{{ q.id }}">{% for option in q.options %}<li>{{ option }}</li>{% endfor %}</ol>
+{% endif %}
 {% for left in q.interaction.left %}
 {% with selected=answers|dict_get:q.id|list_get:forloop.counter0 %}<label class="matching-row">{{ left }}
-<select class="matching-select" name="q_{{ q.id }}_{{ forloop.counter0 }}" aria-describedby="choices-{{ q.id }}"><option value="">Choose a match</option>{% for option in q.options %}<option value="{{ forloop.counter0 }}" {% if selected == forloop.counter0|stringformat:"s" %}selected{% endif %}>{% if q.options|lettered_matching %}{{ option|first }}{% else %}Option {{ forloop.counter }}{% endif %}</option>{% endfor %}</select></label>{% endwith %}
+<select class="matching-select" name="q_{{ q.id }}_{{ forloop.counter0 }}"{% if q.interaction.scoring_rule != "classification_2_of_4" %} aria-describedby="choices-{{ q.id }}"{% endif %}><option value="">Choose a match</option>{% for option in q.options %}<option value="{{ forloop.counter0 }}" {% if selected == forloop.counter0|stringformat:"s" %}selected{% endif %}>{% if q.interaction.scoring_rule == "classification_2_of_4" %}{{ option }}{% elif q.options|lettered_matching %}{{ option|first }}{% else %}Option {{ forloop.counter }}{% endif %}</option>{% endfor %}</select></label>{% endwith %}
 {% endfor %}{% elif q.kind == "ordering" %}<p>Place the items in the correct order. Choose the {% if q.options|lettered_matching %}letter{% else %}item number{% endif %} for each position:</p>
 <ol class="matching-choices{% if q.options|lettered_matching %} matching-choices--lettered{% endif %}" role="list" id="choices-{{ q.id }}">{% for option in q.options %}<li>{{ option }}</li>{% endfor %}</ol>
 {% for position in q.options %}
