@@ -1,5 +1,5 @@
 {% extends "exams/base.html" %}{% load static %}
-{% block extra_head %}<script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=3"></script>{% endblock %}
+{% block extra_head %}<script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=4"></script>{% endblock %}
 {% block content %}
 <section data-exam-setup>
 <h1>{{ invitation.exam.title }}</h1><p>{{ invitation.student.name }} · {{ invitation.exam.subject }} · {{ invitation.exam.get_grade_display }} · {{ invitation.exam.assessment_style }} format</p>

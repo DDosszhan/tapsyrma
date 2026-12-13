@@ -37,6 +37,10 @@ export function initExamAttempt(shell, fullscreen = null) {
   const status = content.querySelector('#save-status');
   const warning = content.querySelector('#visibility-warning');
   const mapLinks = content.querySelectorAll('.question-grid a');
+  const submitOpen = form.querySelector('[data-submit-open]');
+  const submitConfirmation = form.querySelector('[data-submit-confirmation]');
+  const submitCancel = form.querySelector('[data-submit-cancel]');
+  const submitConfirm = form.querySelector('[data-submit-confirm]');
   let saveTimer;
   let leavingExam = false;
 
@@ -111,6 +115,11 @@ export function initExamAttempt(shell, fullscreen = null) {
   updateMap();
   form.addEventListener('input', scheduleSave);
   form.addEventListener('change', scheduleSave);
+  submitCancel?.addEventListener('click', () => {
+    submitConfirmation.hidden = true;
+    submitOpen.hidden = false;
+    submitOpen.focus();
+  });
   form.addEventListener('submit', event => {
     if (preview || (fullscreen && !fullscreen.isActive())) {
       event.preventDefault();
@@ -127,11 +136,19 @@ export function initExamAttempt(shell, fullscreen = null) {
       incomplete.scrollIntoView({behavior: 'smooth', block: 'center'});
       return;
     }
-    leavingExam = true;
-    if (!confirm('Submit the exam? You cannot change your answers afterward.')) {
-      leavingExam = false;
+    if (!submitConfirmation) {
       event.preventDefault();
+      status.textContent = 'Reload this page to submit the exam. Saved answers will be restored.';
+      return;
     }
+    if (submitConfirmation.hidden || event.submitter !== submitConfirm) {
+      event.preventDefault();
+      submitOpen.hidden = true;
+      submitConfirmation.hidden = false;
+      submitCancel.focus();
+      return;
+    }
+    leavingExam = true;
   });
 
   function trackExamFocus() {
