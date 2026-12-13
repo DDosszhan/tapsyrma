@@ -81,14 +81,18 @@
           <h2 id="work-title">Latest work</h2>
           {% if latest_work %}
             <a href="{% url 'exam_result_history' latest_work.pk %}">{{ latest_work.invitation.exam.title }}</a>
-            <p>{{ latest_work.get_status_display }}</p>
-            {% if latest_work.status == "done" and latest_work.score != None %}
-              <p>{% if latest_work.pending_review_count %}Provisional score{% else %}Score{% endif %}: {{ latest_work.score }} / {{ latest_work.invitation.exam.total_points|floatformat:"-2" }}</p>
+            {% if latest_work.invitation.exam.feedback_waits_for_release %}
+              <p>Awaiting release</p>
+            {% else %}
+              <p>{{ latest_work.get_status_display }}</p>
+              {% if latest_work.status == "done" and latest_work.score != None %}
+                <p>{% if latest_work.pending_review_count %}Provisional score{% else %}Score{% endif %}: {{ latest_work.score }} / {{ latest_work.invitation.exam.total_points|floatformat:"-2" }}</p>
+              {% endif %}
+              {% if latest_work.pending_appeal_count %}<p>Appeal pending</p>
+              {% elif latest_work.pending_review_count %}<p>Awaiting teacher review</p>
+              {% elif latest_work.appeal_count %}<p>Appeal reviewed</p>{% endif %}
+              {% include "portal/grading_steps.html" with status=latest_work.status only %}
             {% endif %}
-            {% if latest_work.pending_appeal_count %}<p>Appeal pending</p>
-            {% elif latest_work.pending_review_count %}<p>Awaiting teacher review</p>
-            {% elif latest_work.appeal_count %}<p>Appeal reviewed</p>{% endif %}
-            {% include "portal/grading_steps.html" with status=latest_work.status only %}
           {% else %}<p>Your submitted work will appear here.</p>{% endif %}
         </section>
       </div>

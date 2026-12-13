@@ -1,0 +1,262 @@
+/* Source views, console and debugger for the three translation labs. */
+.chapter-lab {
+  --trace-font: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --trace-error: #ac3342;
+}
+.trace-toolbar, .trace-toolbar label, .trace-heading, .trace-console {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trace-toolbar {
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: .92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.trace-toolbar label { min-height: 44px; min-width: 0; }
+.trace-toolbar select { min-width: 0; }
+.trace-toolbar input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.trace-toolbar [data-trace-count] {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: .84rem;
+  font-variant-numeric: tabular-nums;
+}
+.trace-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(212px, 1fr);
+  background: white;
+}
+.trace-workbench, .chapter-lab [data-pipeline] + .trace-editor {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.trace-workbench > :nth-child(2) { border-left: 1px solid var(--line); }
+.trace-editor, .trace-inspector {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: white;
+}
+.trace-heading, .trace-inspector thead th {
+  background: #f5f7fb;
+  border-bottom: 1px solid var(--line);
+  font: inherit;
+  color: var(--body);
+  font-size: .835rem;
+  line-height: 1.35;
+  font-weight: 670;
+  min-height: 41px;
+  padding: 10px 15px;
+}
+.trace-heading [data-trace-label] {
+  margin-left: auto;
+  text-transform: capitalize;
+  color: var(--accent);
+}
+.trace-heading [data-trace-label].is-error { color: var(--trace-error); text-transform: none; }
+.chapter-lab .trace-lines {
+  flex: 1;
+  list-style: none;
+  padding: 6px 0;
+  margin: 0;
+}
+.chapter-lab ol.trace-lines > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 10px 0 4px;
+  border-left: 3px solid transparent;
+  line-height: 1.4;
+}
+.chapter-lab .trace-lines li[aria-current], .chapter-lab .trace-lines.is-analysing li {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.chapter-lab .trace-lines li.is-error { border-color: var(--trace-error); background: #fff0ed; }
+.chapter-lab .trace-lines li.is-error .trace-keyword {
+  color: var(--trace-error);
+  text-decoration: underline wavy;
+  text-underline-offset: 3px;
+}
+.chapter-lab :is(.trace-lines code, .java-source) {
+  padding: 0;
+  font: 500 .97rem/1.5 var(--trace-font);
+  color: var(--ink);
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.trace-keyword { color: #7447b7; font-weight: 670; }
+.trace-literal { color: #056e61; font-weight: 650; }
+.chapter-lab .trace-lines .trace-number {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  border: 0;
+  padding: 0;
+  min-width: 34px;
+  background: transparent;
+  font: 500 .825rem/1 var(--trace-font);
+}
+.chapter-lab .trace-lines [aria-current] .trace-number { color: var(--accent); font-weight: 750; }
+.chapter-lab .trace-lines .is-error .trace-number { color: var(--trace-error); }
+.chapter-lab .trace-lines button.trace-number {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.chapter-lab .trace-lines button.trace-number::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #97a5ba;
+}
+.chapter-lab .trace-lines button[aria-pressed="true"]::before {
+  background: #d13c47;
+  border-color: #d13c47;
+}
+.chapter-lab .trace-lines button.trace-number:hover { background: #e7ecf4; }
+.trace-inspector table {
+  border-collapse: collapse;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  font-size: .885rem;
+  font-variant-numeric: tabular-nums;
+}
+.trace-inspector thead th { height: 41px; }
+.trace-inspector th:last-child, .trace-inspector td { text-align: right; }
+.trace-inspector :is(tbody, tfoot) :is(th, td) {
+  padding: 7px 15px;
+  border-bottom: 1px solid var(--line);
+  font: 550 .91rem/1.45 var(--trace-font);
+}
+.trace-inspector tfoot span {
+  display: block;
+  font: 600 .775rem/1.3 "DM Sans", system-ui, sans-serif;
+  color: var(--muted);
+}
+.trace-inspector :is(tbody, tfoot) td { font-weight: 720; color: var(--accent); }
+.trace-console { min-height: 46px; padding: 0 15px; gap: 16px; background: #f8fafc; }
+.trace-console .trace-heading {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.trace-workbench > .trace-console {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+}
+.trace-workbench > .trace-console .trace-heading { padding: 10px 15px; border-bottom: 1px solid var(--line); }
+.trace-workbench > .trace-console output { padding: 15px; }
+.trace-console output { font: 650 1rem/1.4 var(--trace-font); color: #076757; }
+.trace-inspector .trace-console { justify-content: space-between; }
+.trace-hint { display: block; color: var(--muted); font-size: .855rem; line-height: 1.45; }
+.chapter-lab :is(.trace-console output, .trace-inspector td, .java-stages output, [data-runtime]):empty::before {
+  content: "—";
+  color: var(--muted);
+}
+
+/* The same .class file moves between runtimes. */
+.chapter-lab .java-stages {
+  --stage-gap: 36px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--stage-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chapter-lab ol.java-stages > li {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  margin: 0;
+  padding: 14px 2px 10px;
+  font-size: .92rem;
+  line-height: 1.35;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #f8fafc;
+}
+.java-stages svg {
+  width: 25px;
+  height: 25px;
+  margin-bottom: 3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.java-stages :is(span, output) { font: 500 .82rem/1.4 var(--trace-font); }
+.chapter-lab .java-stages > li[aria-current] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: currentColor;
+}
+.chapter-lab .java-stages > li.is-past { color: #08705f; background: #edf9f4; border-color: #b1e5d4; }
+.java-stages > li + li::before {
+  content: "→";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--stage-gap);
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.chapter-lab .trace-editor .java-source { display: block; padding: 14px 15px; white-space: normal; }
+.java-source + .trace-console { border-top: 1px solid var(--line); }
+
+@container (max-width: 590px) {
+  .trace-workbench { grid-template-columns: minmax(0, 1fr); }
+  .trace-workbench > :nth-child(2) { border: 0; border-top: 1px solid var(--line); }
+  .trace-workbench > .trace-console { flex-direction: row; align-items: center; gap: 10px; padding: 0 15px; justify-content: space-between; }
+  .trace-workbench > .trace-console :is(.trace-heading, output) { padding: 0; border: 0; }
+  .trace-inspector thead th { height: auto; min-height: 0; padding-block: 7px; }
+  .trace-inspector :is(tbody, tfoot) :is(th, td) { padding-block: 5px; }
+  .trace-inspector tfoot span { display: inline; margin-right: 9px; }
+  .chapter-lab .java-stages { --stage-gap: 22px; }
+  .chapter-lab ol.java-stages > li { font-size: .835rem; }
+  .java-stages :is(span, output) { font-size: .75rem; }
+}
+@container (max-width: 395px) {
+  .chapter-lab ol.trace-lines > li { gap: 5px; padding-right: 5px; }
+  .chapter-lab :is(.trace-lines code, .trace-editor .java-source) { font-size: .855rem; }
+  .trace-toolbar { font-size: .86rem; }
+  .trace-toolbar [data-trace-count] { font-size: .78rem; margin-left: 0; }
+  .chapter-lab .java-stages { --stage-gap: 18px; }
+  .java-stages > li + li::before { font-size: 1rem; }
+  .chapter-lab ol.java-stages > li { font-size: .79rem; }
+  .java-stages :is(span, output) { font: 550 .74rem/1.45 "DM Sans", system-ui, sans-serif; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chapter-lab :is(.trace-lines li, .java-stages > li, .trace-number::before) {
+    transition: background-color 180ms, color 180ms, border-color 180ms;
+  }
+  .java-stages > li[aria-current]::before { animation: java-next 260ms ease-out; }
+  .trace-console output:not(:empty) { animation: trace-result 200ms ease-out; }
+}
+@keyframes java-next {
+  from { transform: translate(-4px, -50%); opacity: .5; }
+}
+@keyframes trace-result {
+  from { transform: translateY(3px); opacity: .5; }
+}

@@ -1,0 +1,11 @@
+{% if chapter_lab %}
+  {% include simulation.template %}
+{% elif simulation %}
+<section class="content-simulation" data-simulation="{{ name }}">
+  {% if standalone %}<h2>{{ simulation.title }}</h2>
+  {% else %}<h3>{{ simulation.title }}</h3>{% endif %}
+  {% if simulation.description %}<p>{{ simulation.description }}</p>{% endif %}
+  {% include simulation.template %}
+  <noscript><p class="muted">Turn on JavaScript to change the inputs and see the result.</p></noscript>
+</section>
+{% endif %}

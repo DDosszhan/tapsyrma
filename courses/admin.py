@@ -1,13 +1,21 @@
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F
-from django.shortcuts import get_object_or_404, render
+from django.http import HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path
 from django.utils import timezone
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_POST, require_safe
 
-from .models import Course, Lesson, LessonAnswer, LessonProgress, LessonQuestion, Section
+from .lesson_layout import chapter_navigation
+from .mastery import objective_mastery
+from exams.models import Exam
+
+from .models import Course, Lesson, LessonAnswer, LessonProgress, LessonQuestion, PortableChapterSource, Section
+from .practice import prepare_structured_controls
+from .views import _display_blocks
 
 
 class SectionInline(admin.TabularInline):
@@ -31,9 +39,12 @@ class LessonQuestionInline(admin.StackedInline):
     model = LessonQuestion
     extra = 1
     show_change_link = True
-    fields = [("position", "active", "kind", "points"), "prompt",
-              ("option_a", "option_b"), ("option_c", "option_d"), "correct_option",
-              "accepted_answers", "model_answer", "grading_criterion", "student_guidance"]
+    fieldsets = [
+        (None, {"fields": [("position", "active", "kind", "points"), "prompt",
+                           ("option_a", "option_b"), ("option_c", "option_d"), "correct_option",
+                           "accepted_answers", "model_answer", "grading_criterion", "student_guidance"]}),
+        ("Structured question", {"classes": ["collapse"], "fields": ["structured_options", "interaction"]}),
+    ]
     verbose_name = "Question: fill in the fields for the selected type"
 
 
@@ -49,6 +60,10 @@ class CourseAdmin(admin.ModelAdmin):
         if not change:
             obj.created_by = request.user
         super().save_model(request, obj, form, change)
+
+
+class AssessmentDurationForm(forms.Form):
+    duration_minutes = forms.IntegerField(min_value=1, max_value=1440, label="Duration in minutes")
 
 
 @admin.register(Section)
@@ -83,27 +98,142 @@ class SectionAdmin(admin.ModelAdmin):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def get_urls(self):
-        return [path("<int:object_id>/preview/", self.admin_site.admin_view(require_safe(self.preview_view)),
-                     name="courses_section_preview")] + super().get_urls()
+        return [
+            path("<int:object_id>/preview/", self.admin_site.admin_view(require_safe(self.preview_view)),
+                 name="courses_section_preview"),
+            path("<int:object_id>/mastery/", self.admin_site.admin_view(require_safe(self.mastery_view)),
+                 name="courses_section_mastery"),
+            path("<int:object_id>/sources/", self.admin_site.admin_view(require_safe(self.sources_view)),
+                 name="courses_section_sources"),
+            path("<int:object_id>/sources/visibility/",
+                 self.admin_site.admin_view(require_POST(self.paper_visibility_view)),
+                 name="courses_section_paper_visibility"),
+            path("<int:object_id>/assessment-duration/",
+                 self.admin_site.admin_view(require_POST(self.assessment_duration_view)),
+                 name="courses_section_assessment_duration"),
+        ] + super().get_urls()
+
+    def _can_view_objective_mastery(self, request, section=None):
+        answer_admin = self.admin_site.get_model_admin(LessonAnswer)
+        return self.has_view_permission(request, section) and answer_admin.has_view_permission(request)
+
+    def _can_view_sources(self, request, section=None):
+        question_admin = self.admin_site.get_model_admin(LessonQuestion)
+        return self.has_view_permission(request, section) and question_admin.has_view_permission(request)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        context["can_view_objective_mastery"] = obj is not None and self._can_view_objective_mastery(request, obj)
+        context["can_view_sources"] = (obj is not None and self._can_view_sources(request, obj)
+                                       and hasattr(obj, "portable_source"))
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
+
+    def mastery_view(self, request, object_id):
+        if not self._can_view_objective_mastery(request):
+            raise PermissionDenied
+        section = get_object_or_404(self.get_queryset(request), pk=object_id)
+        if not self.has_view_permission(request, section):
+            raise PermissionDenied
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Objective mastery",
+            "section": section,
+            "mastery": objective_mastery(section),
+        }
+        return render(request, "admin/courses/section/mastery.html", context)
+
+    def sources_view(self, request, object_id):
+        section = get_object_or_404(self.get_queryset(request), pk=object_id)
+        if not self._can_view_sources(request, section):
+            raise PermissionDenied
+        source = get_object_or_404(PortableChapterSource, section=section)
+        manifest = source.metadata.get("manifest", {})
+        units = {unit["id"]: unit["title"] for unit in manifest.get("units", [])}
+        refs = [(units.get(unit_id, unit_id), rows)
+                for unit_id, rows in source.metadata.get("optional_references", {}).items()]
+        return render(request, "admin/courses/section/sources.html", {
+            **self.admin_site.each_context(request),
+            "title": "Teacher sources",
+            "section": section,
+            "references": refs,
+            "approved_papers": source.approved_paper_ids,
+            "can_approve": self.has_change_permission(request, section),
+            "objectives": source.metadata.get("objectives", []),
+            "report": source.metadata.get("validation_report", {}),
+        })
+
+    @transaction.atomic
+    def paper_visibility_view(self, request, object_id):
+        section = get_object_or_404(self.get_queryset(request), pk=object_id)
+        if not self._can_view_sources(request, section) or not self.has_change_permission(request, section):
+            raise PermissionDenied
+        source = get_object_or_404(PortableChapterSource.objects.select_for_update(), section=section)
+        known = {item["reference"]["id"] for rows in source.metadata["optional_references"].values()
+                 for item in rows}
+        identifier, action = request.POST.get("paper"), request.POST.get("action")
+        if identifier not in known or action not in ("approve", "hide"):
+            return HttpResponseBadRequest("Choose a paper in this chapter.")
+        approved = set(source.approved_paper_ids)
+        if action == "approve":
+            approved.add(identifier)
+        else:
+            approved.discard(identifier)
+        source.approved_paper_ids = sorted(approved)
+        source.save(update_fields=["approved_paper_ids"])
+        return redirect("admin:courses_section_sources", object_id=section.pk)
 
     def preview_view(self, request, object_id):
-        section = get_object_or_404(self.get_queryset(request).select_related("course", "parent"), pk=object_id)
+        section = get_object_or_404(self.get_queryset(request).select_related("course", "parent", "assessment"),
+                                    pk=object_id)
         if not self.has_view_permission(request, section):
             raise PermissionDenied
         lesson_admin = self.admin_site.get_model_admin(Lesson)
         lessons = [lesson for lesson in section.lessons.all() if lesson_admin.has_view_permission(request, lesson)]
         topics = [topic for topic in section.subsections.all() if self.has_view_permission(request, topic)]
-        context = {"section": section, "lessons": lessons, "topics": topics,
+        assessment = section.assessment if section.assessment_id and section.assessment.portable_data else None
+        duration_form = None
+        if assessment and self._can_set_assessment_duration(request, section, assessment):
+            duration_form = AssessmentDurationForm(initial={"duration_minutes": assessment.duration_minutes})
+        navigation = chapter_navigation(section, lessons, preview=True)
+        context = {"section": section, "lessons": lessons, "topics": topics, "assessment": assessment,
+                   "preview": True, "course": section.course, **navigation,
+                   "duration_form": duration_form, "exam_admin": request.user.is_superuser,
                    "publication_status": self.publication_status(section)}
-        return render(request, "admin/courses/section/preview.html", context)
+        template = "courses/unit/map.html" if navigation else "admin/courses/section/preview.html"
+        return render(request, template, context)
+
+    def _can_set_assessment_duration(self, request, section, assessment):
+        return (self.has_change_permission(request, section) and request.user.has_perm("exams.change_exam")
+                and not assessment.published and not assessment.answers_released
+                and not assessment.invitation_set.exists())
+
+    @transaction.atomic
+    def assessment_duration_view(self, request, object_id):
+        section = get_object_or_404(self.get_queryset(request), pk=object_id, assessment__isnull=False)
+        assessment = get_object_or_404(Exam.objects.select_for_update(), pk=section.assessment_id)
+        if not assessment.portable_data or not self._can_set_assessment_duration(request, section, assessment):
+            raise PermissionDenied
+        form = AssessmentDurationForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, form.errors["duration_minutes"][0])
+        else:
+            assessment.duration_minutes = form.cleaned_data["duration_minutes"]
+            assessment.save(update_fields=["duration_minutes"])
+            messages.success(request, "Assessment duration saved.")
+        return redirect("admin:courses_section_preview", object_id=section.pk)
 
 
 @admin.register(Lesson)
 class LessonAdmin(admin.ModelAdmin):
-    list_display = ["title", "section", "position"]
-    list_filter = ["section__course"]
+    list_display = ["title", "section", "position", "lesson_type", "estimated_minutes"]
+    list_filter = ["section__course", "lesson_type"]
     search_fields = ["title", "section__title", "section__course__title"]
     inlines = [LessonQuestionInline]
+
+    def get_exclude(self, request, obj=None):
+        if obj is None or obj.lesson_type == Lesson.Type.MIXED:
+            return ["unit_id", "lesson_type", "estimated_minutes", "objective_ids", "prerequisites",
+                    "content_blocks"]
+        return super().get_exclude(request, obj)
 
     def get_urls(self):
         return [path("<int:object_id>/preview/", self.admin_site.admin_view(require_safe(self.preview_view)),
@@ -117,9 +247,19 @@ class LessonAdmin(admin.ModelAdmin):
         section_admin = self.admin_site.get_model_admin(Section)
         question_admin = self.admin_site.get_model_admin(LessonQuestion)
         can_preview_questions = question_admin.has_view_permission(request)
+        questions = list(lesson.questions.filter(active=True)) if can_preview_questions else []
+        for question in questions:
+            prepare_structured_controls(question)
+        layout = _display_blocks(lesson, questions)
+        if layout["unit_design"] and section_admin.has_view_permission(request, lesson.section):
+            lessons = [row for row in lesson.section.lessons.defer("content", "content_blocks")
+                       if self.has_view_permission(request, row)]
+            layout.update(chapter_navigation(lesson.section, lessons, lesson, preview=True))
+            layout["lessons"] = lessons
+            layout["assessment"] = lesson.section.assessment
         context = {"lesson": lesson, "section": lesson.section,
-                   "can_preview_questions": can_preview_questions,
-                   "questions": lesson.questions.filter(active=True) if can_preview_questions else [],
+                   "can_preview_questions": can_preview_questions, "questions": questions,
+                   **layout, "preview": True, "current": lesson,
                    "can_preview_section": section_admin.has_view_permission(request, lesson.section)}
         return render(request, "admin/courses/lesson/preview.html", context)
 
@@ -131,10 +271,12 @@ class LessonQuestionAdmin(admin.ModelAdmin):
     search_fields = ["prompt", "lesson__title"]
     readonly_fields = ["revision"]
     fieldsets = [
-        (None, {"fields": ["lesson", "position", "active", "kind", "points", "prompt", "revision"]}),
+        (None, {"fields": ["lesson", "position", "active", "kind", "points", "prompt", "revision",
+                           "question_id", "objective_ids", "metadata"]}),
         ("Four-option choice", {"fields": ["option_a", "option_b", "option_c", "option_d", "correct_option"]}),
         ("Short answer", {"fields": ["accepted_answers"]}),
         ("Extended response", {"fields": ["model_answer", "grading_criterion", "student_guidance"]}),
+        ("Structured question", {"fields": ["structured_options", "interaction"]}),
     ]
 
 
@@ -173,8 +315,12 @@ class LessonAnswerAdmin(admin.ModelAdmin):
         for answer in answers:
             question = answer.question
             answer.status = status.CORRECT if accepted else status.INCORRECT
-            answer.criteria_scores = [row["points"] if accepted else 0 for row in question.marking_rows()]
-            answer.score = sum(answer.criteria_scores)
+            if question.has_portable_marking:
+                answer.score = question.points if accepted else 0
+                answer.criteria_scores = []
+            else:
+                answer.criteria_scores = [row["points"] if accepted else 0 for row in question.marking_rows()]
+                answer.score = sum(answer.criteria_scores)
             answer.review_reason = LessonAnswer.TEACHER_REVIEWED
             answer.checked_at = timezone.now()
             answer.explanation = ""

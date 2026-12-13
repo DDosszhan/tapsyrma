@@ -101,7 +101,7 @@ class ExamAdminTests(TestCase):
         self.client.force_login(self.admin_user)
         response = self.client.get(exam.syllabus_file.url)
         self.assertEqual(response.status_code, 200)
-        response.close()
+        self.assertEqual(b"".join(response.streaming_content), "Линейные уравнения".encode())
 
     def test_open_questions_can_be_excluded_and_grade_eleven_is_allowed(self):
         data = self.form_data("8.00")

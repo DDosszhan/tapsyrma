@@ -1,0 +1,55 @@
+<section class="content-simulation chapter-lab" data-simulation="{{ name }}" hidden{% if name == 'ide_debugger' %} id="unit-debugger"{% endif %}>
+  <div data-chapter-controls>
+    {{ params|json_script }}
+    <header class="lab-header">
+      <span class="lab-tag">{% include "courses/unit/icon.html" with name="simulate" %}Simulation</span>
+      <h3>{{ simulation.title }}</h3>
+      <div class="lab-tools">
+        {% if fallback %}
+          <a class="lab-diagram" href="{{ fallback.url }}" data-diagram-src="{{ fallback.url }}"
+             data-diagram-alt="{{ fallback.alt }}" target="_blank" rel="noopener" title="{{ fallback.alt }}">
+            {% include "courses/unit/icon.html" with name="diagram" %}Diagram
+          </a>
+        {% endif %}
+        <button type="button" data-action="reset">
+          {% include "courses/unit/icon.html" with name="reset" %}Reset
+        </button>
+      </div>
+    </header>
+    {% if name == "os-memory" %}
+      <div class="lab-memory">
+        <div class="lab-caption"><strong>RAM · {{ params.initial.capacity_gib }} GiB</strong> <span>1 block = 1 GiB</span></div>
+        <div data-ram aria-hidden="true"></div>
+        <dl data-allocation-list></dl>
+      </div>
+      <div class="simulation-buttons">
+        <button type="button" class="simulation-primary" data-action="close">Close Editor</button>
+      </div>
+    {% elif name == "hdd-defrag" %}
+      <div class="lab-disk">
+        <div class="lab-caption"><strong>HDD · {{ params.initial_blocks|length }} blocks</strong> <span data-run-label></span></div>
+        <div data-block-grid role="list" aria-label="Disk block layout"></div>
+        <div data-disk-key aria-hidden="true"></div>
+      </div>
+      <div class="simulation-buttons">
+        <button type="button" class="simulation-primary" data-action="defragment">Defragment</button>
+      </div>
+    {% elif name == "dll-sharing" %}
+      <div class="lab-switch" role="group" aria-label="Library linking model">
+        <button type="button" data-action="embedded" aria-pressed="true">Embedded libraries</button>
+        <button type="button" data-action="shared" aria-pressed="false">Shared library</button>
+      </div>
+      <div class="lab-library">
+        <div data-apps></div>
+        <div data-copies></div>
+        <div class="lab-caption">
+          <strong data-storage-total></strong>
+          <span data-storage-saving></span>
+        </div>
+      </div>
+    {% else %}
+      {% include "courses/simulations/_translation_labs.html" %}
+    {% endif %}
+    <div class="lab-summary">{% include "courses/unit/icon.html" with name="info" %}<p data-chapter-status role="status" aria-atomic="true"></p></div>
+  </div>
+</section>

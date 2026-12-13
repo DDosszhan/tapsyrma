@@ -1,0 +1,28 @@
+<ol class="unit-rows">
+  {% for row in lessons %}
+    <li>
+      <a href="{{ row.unit_url }}" data-map-unit="{{ row.position }}"
+         class="lesson-tab kind-{{ row.lesson_type }}{% if row.is_opened %} is-opened{% endif %}{% if row.is_completed %} is-completed{% endif %}{% if current.pk == row.pk %} is-current{% endif %}"
+         {% if current.pk == row.pk %}aria-current="page" data-practice-lesson-tab="{{ row.position }}: {{ row.title }}"{% endif %}>
+        <span class="row-index">{{ row.position|stringformat:"02d" }}</span>
+        <span class="row-type">{% include "courses/unit/icon.html" with name=row.lesson_type %}{{ row.get_lesson_type_display }}</span>
+        <span class="row-title">{{ row.title }}</span>
+        {% if not preview %}<span data-unit-status>{{ row.study_status|default:"Not opened" }}</span>{% endif %}
+        {% include "courses/unit/icon.html" with name="chevron" %}
+      </a>
+    </li>
+  {% endfor %}
+  {% if assessment %}
+    <li>
+      <a class="assessment-link" data-map-unit="{{ assessment.portable_data.position }}"
+         href="{% if preview %}{% url 'exam_preview' assessment.pk %}{% else %}{{ exam_entry.url }}{% endif %}">
+        <span class="row-index">{{ assessment.portable_data.position }}</span>
+        <span class="row-type">{% include "courses/unit/icon.html" with name="time" %}Assessment</span>
+        <span class="row-title">{{ assessment.title }} · {{ assessment.duration_minutes }} min</span>
+        {% if not preview %}<span data-unit-status>{{ exam_entry.label }}</span>{% endif %}
+        {% include "courses/unit/icon.html" with name="chevron" %}
+      </a>
+    </li>
+  {% endif %}
+</ol>
+{% if exam_entry.label == 'Enter code' %}<p class="exam-instruction">For Unit {{ assessment.portable_data.position }}, use the exam code from your teacher.</p>{% endif %}

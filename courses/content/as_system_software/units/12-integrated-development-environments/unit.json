@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.2-u12",
+  "title": "Integrated Development Environments",
+  "position": 12,
+  "type": "theory",
+  "topic_id": "9618-5.2",
+  "estimated_minutes": 12,
+  "objective_ids": [
+    "9618-5.2-04"
+  ],
+  "prerequisites": [
+    "9618-5.2-u11"
+  ],
+  "content_file": "content.json"
+}

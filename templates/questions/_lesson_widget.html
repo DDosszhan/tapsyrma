@@ -1,0 +1,19 @@
+{% load question_tags %}
+{% with widget=question.interaction_view %}
+  <div class="question-widget" data-answer-widget{% if widget.max_choices %} data-max-choices="{{ widget.max_choices }}"{% endif %}{% if widget.require_exact %} data-exact-choices="{{ widget.max_choices }}"{% endif %}{% if widget.repeatable_matching %} data-repeatable-matching="1"{% endif %}>
+    {% if read_only %}
+      {% render_question_stem question True %}
+    {% else %}
+      {% render_question_stem question %}
+    {% endif %}
+    {% if question.diagram_url %}
+      <figure class="question-diagram"><img src="{{ question.diagram_url }}" alt="{{ question.diagram_alt }}" loading="lazy"></figure>
+    {% endif %}
+    {% if widget.rows %}
+      {% include 'questions/_table_fields.html' with q=question %}
+    {% endif %}
+    {% if not read_only %}
+      {% include 'questions/_answer_fields.html' with q=question lesson_widget=True %}
+    {% endif %}
+  </div>
+{% endwith %}

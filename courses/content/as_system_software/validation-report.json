@@ -1,0 +1,23 @@
+{
+  "schema_version": 2,
+  "status": "draft_teacher_review_required",
+  "unit_count": 15,
+  "scored_question_count": 60,
+  "internal_practice_marks": 138,
+  "estimated_minutes": 175,
+  "syllabus_objectives_covered": 8,
+  "final_challenge_marks_by_area": {
+    "operating_system_functions": 6,
+    "utility_software": 5,
+    "libraries_and_dll": 4,
+    "language_translators": 7,
+    "java_translation": 3,
+    "ide_and_debugging": 5
+  },
+  "source_review": {
+    "cambridge_9618_2027_2029_syllabus": "Version 3, October 2026, Section 5, page 23 checked",
+    "named_coursebook": "not available for review",
+    "past_papers_and_mark_schemes": "not reviewed"
+  },
+  "publication": "Keep the imported chapter as a draft until a teacher checks all content, answer keys and rubrics."
+}

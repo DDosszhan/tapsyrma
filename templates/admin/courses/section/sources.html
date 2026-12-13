@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<p><a href="{% url 'admin:courses_section_change' section.pk %}">Back to chapter</a></p>
+<h2>Optional original paper references</h2>
+<p>Approve a link only after reviewing the original paper and permission to share it. Students can open approved question papers in a published lesson. Mark schemes stay private.</p>
+{% for unit_title, items in references %}
+  <h3>{{ unit_title }}</h3>
+  <ul>
+    {% for item in items %}
+      <li>
+        {{ item.reference.id }} · {{ item.reference.points }} marks
+        <a href="{{ item.reference.qp_url }}" rel="noopener noreferrer" referrerpolicy="no-referrer">Question paper</a> ·
+        <a href="{{ item.teacher.ms_url }}" rel="noopener noreferrer" referrerpolicy="no-referrer">Mark scheme</a>
+        <p>{{ item.teacher.verification }}. {{ item.teacher.marking_summary }}</p>
+        {% if can_approve %}
+          <form method="post" action="{% url 'admin:courses_section_paper_visibility' section.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="paper" value="{{ item.reference.id }}">
+            {% if item.reference.id in approved_papers %}
+              <button class="button" name="action" value="hide">Hide question paper from students</button>
+            {% else %}
+              <button class="button" name="action" value="approve">Approve question paper for students</button>
+            {% endif %}
+          </form>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endfor %}
+<details>
+  <summary>Learning objectives ({{ objectives|length }})</summary>
+  <dl>
+    {% for objective in objectives %}
+      <dt>{{ objective.id }}</dt><dd>{{ objective.title }}</dd>
+    {% endfor %}
+  </dl>
+</details>
+{% if report.limitations %}
+  <details>
+    <summary>Source package limitations</summary>
+    <ul>{% for note in report.limitations %}<li>{{ note }}</li>{% endfor %}</ul>
+  </details>
+{% endif %}
+{% endblock %}

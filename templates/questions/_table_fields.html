@@ -1,0 +1,28 @@
+{% load question_tags %}
+<div class="question-table-scroll" role="region" aria-label="{% if read_only %}Question table{% else %}Editable answer table{% endif %}" tabindex="0">
+  <table>
+    <thead>
+      <tr>{% for header in widget.headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for row in widget.rows|editable_table_rows %}
+        <tr>
+          {% for cell in row %}
+            <td>
+              {% if cell.editable %}
+                {% if read_only %}
+                  <span aria-label="Blank {{ cell.index|add:1 }}">____</span>
+                {% else %}
+                  <input type="text" name="q_{{ q.id }}_{{ cell.index }}" maxlength="120" autocomplete="off" aria-label="Row {{ forloop.parentloop.counter }}, {{ widget.headers|list_get:forloop.counter0 }}">
+                {% endif %}
+              {% else %}
+                {{ cell.value }}
+              {% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="question-table-hint">Scroll sideways to read the table.</p>

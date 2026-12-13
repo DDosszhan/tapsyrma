@@ -1,0 +1,37 @@
+[
+  {
+    "type": "heading",
+    "text": "Why can the same Java program run on different systems?",
+    "level": 2
+  },
+  {
+    "type": "paragraph",
+    "text": "In the simplified Java model used here, a compiler first converts Java source code to bytecode. A Java Virtual Machine (JVM) on the target system then executes that bytecode. The target needs a suitable JVM."
+  },
+  {
+    "type": "worked_example",
+    "title": "A Java console program",
+    "steps": [
+      "Write a Java source file.",
+      "Compile it to platform-independent bytecode.",
+      "Run the bytecode using a JVM installed for the target platform."
+    ]
+  },
+  {
+    "type": "definition",
+    "term": "Bytecode",
+    "text": "Intermediate instructions produced from Java source code for execution by a JVM."
+  },
+  {
+    "type": "callout",
+    "variant": "common_mistake",
+    "text": "Java is not simply interpreted from its original source in this model; it is compiled to bytecode first."
+  },
+  {
+    "type": "summary",
+    "items": [
+      "Java illustrates partial compilation and interpretation.",
+      "Bytecode portability depends on a suitable JVM on each platform."
+    ]
+  }
+]

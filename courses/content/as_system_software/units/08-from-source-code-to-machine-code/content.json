@@ -1,0 +1,58 @@
+[
+  {
+    "type": "heading",
+    "text": "How does source code become executable?",
+    "level": 2
+  },
+  {
+    "type": "paragraph",
+    "text": "A CPU executes machine code. Translators bridge human-readable programs and instructions that the computer can execute."
+  },
+  {
+    "type": "table",
+    "headers": [
+      "Translator",
+      "Input",
+      "Key action"
+    ],
+    "rows": [
+      [
+        "Assembler",
+        "Assembly language",
+        "Translates mnemonic instructions into machine code."
+      ],
+      [
+        "Compiler",
+        "High-level language",
+        "Translates a program before execution; the translated program can be saved."
+      ],
+      [
+        "Interpreter",
+        "High-level language",
+        "Translates and executes statements during a run without producing a separate complete executable."
+      ]
+    ]
+  },
+  {
+    "type": "definition",
+    "term": "Source code",
+    "text": "The original program written by the programmer."
+  },
+  {
+    "type": "definition",
+    "term": "Object code",
+    "text": "Translated code output by a compiler or assembler; linking may still be needed before execution."
+  },
+  {
+    "type": "callout",
+    "variant": "common_mistake",
+    "text": "A compiler reports errors; it does not automatically correct the source code."
+  },
+  {
+    "type": "summary",
+    "items": [
+      "Assembler is for assembly language.",
+      "Compiler and interpreter are alternative ways to translate high-level programs."
+    ]
+  }
+]

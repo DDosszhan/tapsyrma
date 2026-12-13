@@ -1,0 +1,26 @@
+{% if mastery and mastery.question_count %}
+<section class="mastery-summary" aria-label="Mastery results" aria-live="polite" data-mastery-summary>
+  {% if not mastery.first_pass_submitted %}
+    <p><strong>{{ mastery.answered_questions }} of {{ mastery.question_count }} answered.</strong>
+      Submit an answer to every question to unlock feedback and retries.</p>
+  {% elif mastery.first_reviews or mastery.first_rechecks %}
+    {% if mastery.first_rechecks %}
+      <p><strong>First pass saved.</strong> We’ll retry grading your original answer{{ mastery.first_rechecks|pluralize }} for question{{ mastery.first_rechecks|pluralize }} {{ mastery.first_rechecks|join:", " }}. No need to resubmit.</p>
+    {% endif %}
+    {% if mastery.first_reviews %}
+      <p><strong>First pass awaiting teacher review.</strong> Your teacher will review your original answer{{ mastery.first_reviews|pluralize }} for question{{ mastery.first_reviews|pluralize }} {{ mastery.first_reviews|join:", " }}.</p>
+    {% endif %}
+  {% elif mastery.first_points is None %}
+    <p><strong>First pass submitted.</strong> Your independent result will appear after all first answers are graded.</p>
+  {% elif mastery.mastered %}
+    <p><strong>Mastery achieved.</strong> Your first pass met the {{ mastery_threshold }}% threshold.</p>
+  {% else %}
+    <p><strong>Revision recommended.</strong> The independent mastery threshold is {{ mastery_threshold }}%.</p>
+  {% endif %}
+  <dl{% if not mastery.first_pass_submitted %} class="awaiting-first-pass"{% endif %}>
+    <div><dt>First pass</dt><dd>{% if not mastery.first_pass_submitted %}—{% elif mastery.first_points is not None %}{{ mastery.first_points }}/{{ mastery.possible_points }}{% elif mastery.first_reviews %}With teacher{% elif mastery.first_rechecks %}Rechecking{% else %}Grading{% endif %}</dd></div>
+    <div><dt>Best by question</dt><dd>{% if mastery.first_pass_submitted and mastery.best_points is not None %}{{ mastery.best_points }}/{{ mastery.possible_points }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Answers submitted</dt><dd>{{ mastery.submissions }}</dd></div>
+  </dl>
+</section>
+{% endif %}

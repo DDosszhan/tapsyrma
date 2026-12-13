@@ -1,0 +1,18 @@
+<div data-sim-controls hidden>
+  <div class="simulation-logic-controls">
+    <label>
+      Gate
+      <select data-logic-gate>
+        {% for gate in logic_gates %}<option value="{{ gate }}"{% if gate == params.gate %} selected{% endif %}>{{ gate }}</option>{% endfor %}
+      </select>
+    </label>
+    <label><input type="checkbox" data-logic-a{% if params.a %} checked{% endif %}> Input A</label>
+    <label data-logic-b-label><input type="checkbox" data-logic-b{% if params.b %} checked{% endif %}> Input B</label>
+  </div>
+  <p data-logic-status role="status"></p>
+  <table class="simulation-truth">
+    <caption>Truth table</caption>
+    <thead><tr><th scope="col">A</th><th scope="col" data-logic-b-heading>B</th><th scope="col">Output</th></tr></thead>
+    <tbody data-logic-truth></tbody>
+  </table>
+</div>

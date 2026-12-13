@@ -1,0 +1,75 @@
+        {% load course_simulations course_content question_tags %}
+        {% for block in display_blocks %}
+          {% if block.type == 'reading_note' %}
+            {% if block.variant == 'optional' %}
+              {% if approved_papers or preview %}
+              <details class="unit-optional">
+                <summary>{% include "courses/unit/icon.html" with name="optional" %}{{ block.title }}{% include "courses/unit/icon.html" with name="down" %}</summary>
+                {% include "courses/_content_blocks.html" with display_blocks=block.body %}
+                {% for paper in approved_papers %}
+                  <a class="unit-paper" href="{{ paper.qp_url }}" target="_blank" rel="noopener noreferrer">
+                    {{ paper.paper }} &middot; {{ paper.question }} &middot; {{ paper.points }} points &#8599;
+                  </a>
+                {% empty %}<p>Preview only. No Past Paper links have been approved for this unit.</p>{% endfor %}
+              </details>
+              {% endif %}
+            {% else %}
+              <section class="unit-note note-{{ block.variant }}"{% if block.anchor %} id="{{ block.anchor }}"{% endif %}>
+                <h3>{% include "courses/unit/icon.html" with name=block.variant %}{{ block.title }}</h3>
+                {% include "courses/_content_blocks.html" with display_blocks=block.body %}
+                {% if block.return_to_debugger %}<a class="reading-jump" href="#unit-debugger">↑ Back to debugger</a>{% endif %}
+              </section>
+            {% endif %}
+          {% elif block.type == 'scenario' %}
+            <div class="unit-scenario" id="scenario-{{ block.letter }}">
+              <strong><span class="unit-visually-hidden">Scenario </span>{{ block.letter }}</strong>
+              <p>{{ block.text|portable_inline }}</p>
+            </div>
+          {% elif block.type == 'heading' %}
+            {% if block.level == 3 %}<h4>{{ block.text }}</h4>{% else %}<h3{% if block.anchor %} id="{{ block.anchor }}"{% endif %}>{{ block.text }}</h3>{% endif %}
+          {% elif block.type == 'paragraph' %}
+            <p>{% if block.portable %}{{ block.text|portable_inline|linebreaksbr }}{% else %}{{ block.text|linebreaksbr }}{% endif %}</p>
+            {% if block.jump_to_checks and questions %}<a class="reading-jump" href="#unit-progress">Go to quick checks ↓</a>{% endif %}
+          {% elif block.type == 'list' %}
+            {% if block.ordered %}<ol start="{{ block.start }}">{% for item in block.items %}<li>{{ item|portable_inline }}</li>{% endfor %}</ol>
+            {% else %}<ul>{% for item in block.items %}<li>{{ item|portable_inline }}</li>{% endfor %}</ul>{% endif %}
+          {% elif block.type == 'definition' %}<div class="content-definition"><strong>{{ block.term }}</strong><p>{{ block.text|linebreaksbr }}</p></div>
+          {% elif block.type == 'image' or block.type == 'diagram' %}
+            {% if block.diagram_url %}
+              {% if unit_design %}
+                <figure class="lesson-diagram">
+                  <a class="unit-figure" href="{{ block.diagram_url }}" target="_blank" rel="noopener" aria-label="Enlarge diagram — {{ block.diagram_alt }}">
+                    <img src="{{ block.diagram_url }}" alt="{{ block.diagram_alt }}" loading="lazy">
+                    <span class="unit-expand">{% include "courses/unit/icon.html" with name="expand" %}</span>
+                  </a>
+                  <figcaption>{{ block.diagram_alt }}</figcaption>
+                </figure>
+              {% else %}<figure class="lesson-diagram"><img src="{{ block.diagram_url }}" alt="{{ block.diagram_alt }}" loading="lazy"><figcaption>{{ block.diagram_alt }}</figcaption></figure>{% endif %}
+            {% endif %}
+          {% elif block.type == 'table' %}
+            <div class="content-table-wrap"><table class="content-table">
+              <thead><tr>{% for heading in block.headers %}<th scope="col">{% if block.portable %}{{ heading|portable_inline }}{% else %}{{ heading }}{% endif %}</th>{% endfor %}</tr></thead>
+              <tbody>{% for row in block.rows %}<tr>{% for cell in row %}
+                <td>{% if unit_design %}<span class="unit-cell-label" aria-hidden="true">{{ block.headers|list_get:forloop.counter0 }}</span>{% endif %}{% if block.portable %}{{ cell|portable_inline|linebreaksbr }}{% else %}{{ cell|linebreaksbr }}{% endif %}</td>
+              {% endfor %}</tr>{% endfor %}</tbody>
+            </table></div>
+          {% elif block.type == 'code' %}<div class="content-code">{% if block.language %}<span>{{ block.language }}</span>{% endif %}<pre><code>{{ block.code }}</code></pre></div>
+          {% elif block.type == 'worked_example' %}<section class="content-example"><h3>{{ block.title }}</h3><ol>{% for step in block.steps %}<li>{{ step|linebreaksbr }}</li>{% endfor %}</ol></section>
+          {% elif block.type == 'callout' %}<aside class="content-callout content-callout-{{ block.variant }}"><strong>{% if block.variant == 'common_mistake' %}Common mistake{% elif block.variant == 'warning' %}Watch out{% else %}Tip{% endif %}</strong><p>{{ block.text|linebreaksbr }}</p></aside>
+          {% elif block.type == 'summary' %}<section class="content-summary"><h3>Key points</h3><ul>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ul></section>
+          {% elif block.type == 'quick_check' or block.type == 'question_group' %}
+            {% if block.questions %}
+              <section class="{% if block.type == 'quick_check' %}content-check{% else %}lesson-practice{% endif %}"{% if block.anchor %} id="{{ block.anchor }}"{% endif %}>
+                {% if not block.hide_title %}<h3>{% if block.title %}{{ block.title }}{% elif block.type == 'quick_check' %}Quick check{% elif current.lesson_type == 'mastery' %}Mastery practice{% else %}Practice{% endif %}</h3>{% endif %}
+                {% if block.show_progress %}{% include "courses/unit/progress.html" %}{% endif %}
+                {% for question in block.questions %}
+                  {% if preview %}{% include "admin/courses/lesson/_preview_question.html" %}
+                  {% else %}{% include "courses/_practice_question.html" %}{% endif %}
+                {% endfor %}
+              </section>
+            {% endif %}
+          {% elif block.type == 'simulation' %}
+            {% render_simulation block.name block.params fallback=block.fallback %}
+            {% if block.example_anchor %}<a class="reading-jump" href="#{{ block.example_anchor }}">See worked example ↓</a>{% endif %}
+          {% endif %}
+        {% endfor %}

@@ -1,0 +1,74 @@
+[
+  {
+    "type": "heading",
+    "text": "Which utility solves the problem?",
+    "level": 2
+  },
+  {
+    "type": "paragraph",
+    "text": "Utility software performs maintenance or protection tasks for a computer system. Choose the tool by the problem it addresses, rather than by its name alone."
+  },
+  {
+    "type": "table",
+    "headers": [
+      "Utility",
+      "Typical purpose"
+    ],
+    "rows": [
+      [
+        "Disk formatter",
+        "Prepares a storage medium with a file system before files are stored."
+      ],
+      [
+        "Virus checker",
+        "Detects and removes or quarantines known malware."
+      ],
+      [
+        "Defragmentation",
+        "Rearranges fragmented file blocks on a magnetic hard disk."
+      ],
+      [
+        "Disk analysis and repair",
+        "Finds storage errors and attempts to repair them."
+      ],
+      [
+        "File compression",
+        "Reduces the number of bytes needed to store or transfer a file."
+      ],
+      [
+        "Backup",
+        "Creates a separate copy for recovery after loss or corruption."
+      ]
+    ]
+  },
+  {
+    "type": "paragraph",
+    "text": "Explore the simplified HDD below. Observe how file blocks can be reorganised into contiguous runs. This model does not represent a real file system."
+  },
+  {
+    "type": "simulation",
+    "name": "disk_defragmentation",
+    "params": {}
+  },
+  {
+    "type": "worked_example",
+    "title": "A lost project file",
+    "steps": [
+      "A student accidentally deletes a project file.",
+      "A previously created backup can restore a copy.",
+      "Compression may save space but does not by itself provide a recoverable second copy."
+    ]
+  },
+  {
+    "type": "callout",
+    "variant": "warning",
+    "text": "Defragmentation describes a magnetic HDD use case. Do not treat it as routine maintenance for an SSD."
+  },
+  {
+    "type": "summary",
+    "items": [
+      "Match utilities to the failure or maintenance need.",
+      "A backup is useful only if it was created before the loss."
+    ]
+  }
+]

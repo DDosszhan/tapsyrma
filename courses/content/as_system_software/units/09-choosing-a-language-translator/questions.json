@@ -1,0 +1,177 @@
+[
+  {
+    "question_id": "9618-5.2-u09-q01",
+    "position": 1,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "Which translator is used for a program written in assembly language?",
+    "option_a": "Interpreter",
+    "option_b": "Compiler",
+    "option_c": "Assembler",
+    "option_d": "Defragmenter",
+    "correct_option": 3,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.2-01"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u09-q02",
+    "position": 2,
+    "active": true,
+    "kind": "short",
+    "points": 1,
+    "prompt": "Name the translator that translates and executes high-level statements during a run without saving a complete translated executable.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "interpreter",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.2-01"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "state",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u09-q03",
+    "position": 3,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A company distributes a high-level language program to many users and does not want to distribute its source code. Justify using a compiler.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "A compiler can produce a translated program for distribution, so users can run it without receiving the original source code.",
+    "grading_criterion": "1: Explains that a compiler translates before execution to produce distributable code\n1: Explains that the original source need not be supplied to users",
+    "student_guidance": "Describe what the translator produces before users run the program.\nConsider what must be shared with users.",
+    "objective_ids": [
+      "9618-5.2-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u09-q04",
+    "position": 4,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A programmer repeatedly tests a short program and wants feedback as statements run. Justify using an interpreter.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "An interpreter translates and executes statements during a run and can report an error when the relevant statement is reached.",
+    "grading_criterion": "1: Identifies translation/execution during the run\n1: Explains immediate feedback at the statement reached",
+    "student_guidance": "Describe when statements are translated and run.\nExplain when an error can be reported.",
+    "objective_ids": [
+      "9618-5.2-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u09-q05",
+    "position": 5,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "Compare a compiled and interpreted program in terms of translation, execution speed and what must be available at run time.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "A compiler translates the whole program before execution, so the translated program generally runs faster. An interpreter translates and executes during the run and the interpreter must be present each time.",
+    "grading_criterion": "1: Contrasts before-execution compilation with run-time interpretation\n1: States compiled code generally executes faster\n1: States that interpreted execution requires the interpreter at run time",
+    "student_guidance": "Contrast the timing of translation.\nCompare typical execution speed.\nIdentify a run-time software requirement.",
+    "objective_ids": [
+      "9618-5.2-01",
+      "9618-5.2-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u09-q06",
+    "position": 6,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A developer changes one line of a compiled program and then tries to run the old executable. Explain the problem and contrast what happens with an interpreter.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The old executable still reflects the previous source, so the changed program must be compiled again. An interpreter reads the changed source during the next run, although it is generally slower during execution.",
+    "grading_criterion": "1: Explains that old executable does not include the source change\n1: States recompilation is needed\n1: Explains interpreter uses changed source at run time or contrasts speed",
+    "student_guidance": "Consider which version of the source the old executable represents.\nState the action needed after editing compiled source.\nCompare the next interpreted test run.",
+    "objective_ids": [
+      "9618-5.2-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  }
+]

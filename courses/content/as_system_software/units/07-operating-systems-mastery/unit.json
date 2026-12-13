@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.1-u07",
+  "title": "Operating Systems Mastery",
+  "position": 7,
+  "type": "mastery",
+  "topic_id": "9618-5.1",
+  "estimated_minutes": 20,
+  "objective_ids": [
+    "9618-5.1-01",
+    "9618-5.1-02",
+    "9618-5.1-03",
+    "9618-5.1-04"
+  ],
+  "prerequisites": [
+    "9618-5.1-u06"
+  ],
+  "content_file": "content.json",
+  "questions_file": "questions.json",
+  "total_marks": 20
+}

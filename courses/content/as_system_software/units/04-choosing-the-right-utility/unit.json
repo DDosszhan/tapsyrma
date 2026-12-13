@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.1-u04",
+  "title": "Choosing the Right Utility",
+  "position": 4,
+  "type": "practice",
+  "topic_id": "9618-5.1",
+  "estimated_minutes": 10,
+  "objective_ids": [
+    "9618-5.1-03"
+  ],
+  "prerequisites": [
+    "9618-5.1-u03"
+  ],
+  "content_file": "content.json",
+  "questions_file": "questions.json",
+  "total_marks": 12
+}

@@ -11,6 +11,7 @@ from django.views.generic import RedirectView
 from exams import views as exam_views
 from exams.accounts import StudentLoginView, StudentPasswordChangeView
 from courses import views as course_views
+from courses import review_views
 
 
 def healthz(request):
@@ -35,12 +36,19 @@ def private_media(request, path):
 urlpatterns = [
     path("", exam_views.enter, name="enter"),
     path("courses/", course_views.course_list, name="course_list"),
+    path("courses/review/", review_views.course_review, name="course_review"),
+    path("courses/review/<str:token>/", review_views.review_question, name="course_review_question"),
+    path("courses/simulations/", review_views.simulation_library, name="course_simulations"),
+    path("courses/diagrams/<int:lesson_id>/<slug:asset>.svg", course_views.lesson_diagram,
+         name="course_lesson_diagram"),
     path("courses/<int:course_id>/", course_views.course_detail, name="course_detail"),
     path("courses/<int:course_id>/sections/<int:section_id>/", course_views.section_detail, name="section_detail"),
     path("courses/<int:course_id>/sections/<int:section_id>/lessons/<int:lesson_id>/",
          course_views.section_detail, name="lesson_detail"),
     path("courses/<int:course_id>/sections/<int:section_id>/lessons/<int:lesson_id>/practice/",
          course_views.lesson_practice, name="lesson_practice"),
+    path("courses/<int:course_id>/sections/<int:section_id>/lessons/<int:lesson_id>/complete/",
+         course_views.complete_theory_unit, name="complete_theory_unit"),
     path("courses/<int:course_id>/sections/<int:section_id>/lessons/<int:lesson_id>/questions/<int:question_id>/answer/",
          course_views.submit_lesson_answer, name="lesson_answer"),
     path("courses/<int:course_id>/sections/<int:section_id>/lessons/<int:lesson_id>/questions/<int:question_id>/answers/<int:answer_id>/explain/",

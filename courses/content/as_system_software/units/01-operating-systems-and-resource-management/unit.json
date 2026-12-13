@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.1-u01",
+  "title": "Operating Systems and Resource Management",
+  "position": 1,
+  "type": "theory",
+  "topic_id": "9618-5.1",
+  "estimated_minutes": 10,
+  "objective_ids": [
+    "9618-5.1-01",
+    "9618-5.1-02"
+  ],
+  "prerequisites": [],
+  "content_file": "content.json"
+}

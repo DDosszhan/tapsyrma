@@ -2,9 +2,7 @@
 
 import re
 
-
-TRACE_LAYOUT = "trace_table_v1"
-TRACE_FIELDS = ("acc", "ix", "memory", "jump")
+from question_engine.trace_layout import TRACE_FIELDS, TRACE_LAYOUT
 
 
 def is_trace_question(question):

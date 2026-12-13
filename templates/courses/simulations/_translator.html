@@ -1,0 +1,14 @@
+<div data-sim-controls hidden>
+  <label class="simulation-number">
+    <span>Translation model</span>
+    <select data-translator-mode>
+      {% for mode, label in translator_modes %}<option value="{{ mode }}"{% if mode == params.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <ol class="simulation-translator-steps" data-translator-steps aria-label="Translation steps"></ol>
+  <p data-translator-status role="status"></p>
+  <div class="simulation-buttons">
+    <button type="button" data-translator-back>Previous step</button>
+    <button type="button" class="simulation-primary" data-translator-next>Next step</button>
+  </div>
+</div>

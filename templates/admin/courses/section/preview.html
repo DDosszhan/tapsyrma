@@ -3,6 +3,7 @@
 <div class="course-breadcrumb">
   <a href="{% url 'admin:courses_section_change' section.pk %}">Back to administration</a>
 </div>
+{% for message in messages %}<p class="course-message">{{ message }}</p>{% endfor %}
 <header class="section-header">
   <span class="course-kicker">Preview · {{ publication_status }}</span>
   <h1>{{ section.title }}</h1>
@@ -23,5 +24,17 @@
   <li><a href="{% url 'admin:courses_lesson_preview' lesson.pk %}">{{ lesson.title }}</a></li>
   {% endfor %}
 </ul>
+{% endif %}
+{% if assessment %}
+<h2>Unit {{ assessment.portable_data.position }} · Assessment</h2>
+<p><a href="{% url 'exam_preview' assessment.pk %}">{{ assessment.title }}</a> · {{ assessment.duration_minutes }} minutes</p>
+{% if duration_form %}
+<form method="post" action="{% url 'admin:courses_section_assessment_duration' section.pk %}">
+  {% csrf_token %}
+  {{ duration_form.duration_minutes.label_tag }} {{ duration_form.duration_minutes }}
+  <button type="submit">Save duration</button>
+</form>
+{% endif %}
+{% if exam_admin %}<p><a href="{% url 'admin:exams_exam_change' assessment.pk %}">Assessment settings</a></p>{% endif %}
 {% endif %}
 {% endblock %}

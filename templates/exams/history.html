@@ -16,7 +16,9 @@
             </div>
             <div class="work-status">
               <p class="work-state">{{ attempt.get_status_display }}</p>
-              {% if attempt.status == "done" and attempt.score is not None %}
+              {% if attempt.invitation.exam.feedback_waits_for_release %}
+                <p class="work-score">Awaiting release</p>
+              {% elif attempt.status == "done" and attempt.score is not None %}
                 <p class="work-score">{% if attempt.pending_review_count %}Provisional score: {% endif %}{{ attempt.score }} / {{ attempt.invitation.exam.total_points }} points</p>
               {% endif %}
               {% include "portal/grading_steps.html" with status=attempt.status only %}

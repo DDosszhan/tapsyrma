@@ -1,0 +1,26 @@
+[
+  {
+    "type": "heading",
+    "text": "Final Challenge",
+    "level": 2
+  },
+  {
+    "type": "paragraph",
+    "text": "Answer each question independently. Read the feedback after submitting your answer."
+  },
+  {
+    "type": "question_group",
+    "question_ids": [
+      "9618-5-u15-q01",
+      "9618-5-u15-q02",
+      "9618-5-u15-q03",
+      "9618-5-u15-q04",
+      "9618-5-u15-q05",
+      "9618-5-u15-q06",
+      "9618-5-u15-q07",
+      "9618-5-u15-q08",
+      "9618-5-u15-q09",
+      "9618-5-u15-q10"
+    ]
+  }
+]

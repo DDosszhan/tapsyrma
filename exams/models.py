@@ -39,6 +39,7 @@ class Exam(models.Model):
     updated_at = models.DateTimeField("Updated", auto_now=True)
     published = models.BooleanField("Published", default=False)
     answers_released = models.BooleanField("Show answers and grading details to students", default=False)
+    portable_data = models.JSONField("Imported assessment metadata", default=dict, blank=True, editable=False)
 
     class Meta:
         verbose_name = "Exam"
@@ -57,6 +58,14 @@ class Exam(models.Model):
         if self.grade == self.Grade.EMPLOYEE:
             return "Employee assessment"
         return "IGCSE" if self.grade == self.Grade.NINE else "AS Level"
+
+    @property
+    def feedback_waits_for_release(self):
+        return self.portable_data.get("feedback_policy") == "after_teacher_release" and not self.answers_released
+
+    @property
+    def is_system_software_assessment(self):
+        return self.mode == self.Mode.FIXED and self.portable_data.get("id") == "9618-5-u20"
 
     def clean(self):
         errors = {}
@@ -130,6 +139,7 @@ class Question(models.Model):
     answer_explanation = models.TextField("Answer explanation", blank=True)
     image = models.FileField("Question image", upload_to="exam_question_images/%Y/%m/", blank=True)
     requires_image = models.BooleanField("Image required for this question", default=False)
+    portable_data = models.JSONField("Imported question metadata", default=dict, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -140,6 +150,10 @@ class Question(models.Model):
 
     def __str__(self):
         return f"{self.exam}: position {self.slot} — {self.subtopic}"
+
+    @property
+    def curriculum_id(self):
+        return self.portable_data.get("id", "")
 
 
 class Student(models.Model):

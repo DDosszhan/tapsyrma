@@ -1,0 +1,177 @@
+[
+  {
+    "question_id": "9618-5.1-u02-q01",
+    "position": 1,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "Which statement best describes the main purpose of an operating system?",
+    "option_a": "It manages resources and offers services to applications",
+    "option_b": "It translates every high-level program",
+    "option_c": "It replaces all application software",
+    "option_d": "It stores only backup files",
+    "correct_option": 1,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-01"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u02-q02",
+    "position": 2,
+    "active": true,
+    "kind": "short",
+    "points": 1,
+    "prompt": "Name the OS management task that organises named files into folders.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "file management",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "state",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u02-q03",
+    "position": 3,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A photo editor needs more RAM while a browser is open. Explain one memory management action by the OS.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The OS allocates available RAM to the photo editor and tracks memory already used by the browser so the programs do not overwrite each other's data.",
+    "grading_criterion": "1: Identifies allocating or tracking memory for the programs\n1: Explains how this prevents conflicting use of the same memory",
+    "student_guidance": "Identify the resource being shared.\nExplain how the OS keeps each program's use separate.",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u02-q04",
+    "position": 4,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A student plays audio while typing a report. Explain how process management supports this situation.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The OS schedules CPU time for the audio and word-processing processes, switching between them so both can make progress.",
+    "grading_criterion": "1: Identifies scheduling or switching between processes\n1: Links this to both tasks making progress",
+    "student_guidance": "Name the OS activity used when more than one process is active.\nConnect that activity to both tasks continuing.",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u02-q05",
+    "position": 5,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A user prints a report from an application. Explain three distinct roles of the OS in completing the request.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The OS provides the application with a print service, manages the printer as an output device using a suitable driver, and coordinates the job so data reaches the printer.",
+    "grading_criterion": "1: States that the OS provides an application print service or interface\n1: Explains that the OS manages the printer or driver\n1: Explains that the OS coordinates the transfer or print job",
+    "student_guidance": "Consider the service requested by the application.\nDescribe the OS role for the output device.\nExplain how the request reaches the device.",
+    "objective_ids": [
+      "9618-5.1-01",
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u02-q06",
+    "position": 6,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "Two users share a computer. One must not change the other's project files. Explain how the OS helps.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The OS identifies the signed-in user, checks file permissions and denies write access to the other user's protected files.",
+    "grading_criterion": "1: Identifies users through accounts or authentication\n1: States that access rights or file permissions are checked\n1: Explains that unauthorised modification is blocked",
+    "student_guidance": "Consider how the OS recognises a user.\nIdentify the rule checked before a file is changed.\nExplain what happens when permission is absent.",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  }
+]

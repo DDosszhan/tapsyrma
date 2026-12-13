@@ -1,0 +1,84 @@
+{% if name == "translator_error_demo" %}
+  <div class="trace-toolbar">
+    <label>Translator
+      <select data-translator-choice>
+        <option value="compiler">Compiler</option>
+        <option value="interpreter">Interpreter</option>
+      </select>
+    </label>
+    <span data-trace-count></span>
+  </div>
+  <div class="trace-workbench">
+    <div class="trace-editor">
+      <div class="trace-heading">Source code <span data-trace-label></span></div>
+      <ol class="trace-lines" data-source aria-label="Source code"></ol>
+    </div>
+    <div class="trace-console">
+      <span class="trace-heading">Output</span>
+      <output data-output aria-label="Translator output"></output>
+    </div>
+  </div>
+  <div class="simulation-buttons">
+    <button type="button" class="simulation-primary" data-action="step">Next step</button>
+    <button type="button" data-action="fix" aria-pressed="false">Fix the keyword</button>
+  </div>
+{% elif name == "java_pipeline" %}
+  <ol class="java-stages" data-pipeline aria-label="Java execution stages">
+    <li data-stage="source">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+      <strong>Source</strong><span>Main.java</span>
+    </li>
+    <li data-stage="bytecode">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5m-14-2 9 5v4"/></svg>
+      <strong>Bytecode</strong><output data-bytecode aria-label="Bytecode file"></output>
+    </li>
+    <li data-stage="jvm">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="15" rx="2"/><path d="m7 7 3.5 3.5L7 14m6 0h4m-5 4v3m-5 0h10"/></svg>
+      <strong>JVM</strong><span data-runtime></span>
+    </li>
+  </ol>
+  <div class="trace-editor">
+    <code data-source class="java-source"></code>
+    <div class="trace-console">
+      <span class="trace-heading">Output</span>
+      <output data-output aria-label="Java output"></output>
+    </div>
+  </div>
+  <div class="trace-toolbar">
+    <label>Platform
+      <select data-platform>
+        <option value="">Choose platform</option>
+        <option>Windows</option><option>Linux</option><option>macOS</option>
+      </select>
+    </label>
+    <label><input type="checkbox" data-compatible> Compatible JVM</label>
+  </div>
+  <div class="simulation-buttons">
+    <button type="button" class="simulation-primary" data-action="compile">Compile</button>
+    <button type="button" data-action="run">Run</button>
+  </div>
+{% elif name == "ide_debugger" %}
+  <div class="trace-workbench">
+    <div class="trace-editor">
+      <div class="trace-heading">Source code <span data-trace-label></span></div>
+      <ol class="trace-lines" data-code-lines aria-label="Program and breakpoints"></ol>
+    </div>
+    <div class="trace-inspector">
+      <table aria-label="Debugger variables">
+        <thead><tr><th scope="col">Variables</th><th scope="col">Value</th></tr></thead>
+        <tbody data-variables><tr><th scope="row">total</th><td data-total></td></tr><tr><th scope="row">value</th><td data-value></td></tr></tbody>
+        <tfoot><tr><th scope="row"><span>Watch</span>total + value</th><td data-watch></td></tr></tfoot>
+      </table>
+      <div class="trace-console">
+        <span class="trace-heading">Output</span>
+        <output data-output aria-label="Debugger output"></output>
+      </div>
+    </div>
+  </div>
+  <span class="trace-hint">Select a line number to toggle a breakpoint.</span>
+  <div class="simulation-buttons">
+    <button type="button" class="simulation-primary" data-action="step">Single step</button>
+    <button type="button" data-action="run">Run to breakpoint</button>
+    <button type="button" data-action="fix" aria-pressed="false">Fix the assignment</button>
+  </div>
+{% endif %}

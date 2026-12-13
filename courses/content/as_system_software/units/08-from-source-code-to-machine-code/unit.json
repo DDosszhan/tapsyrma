@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.2-u08",
+  "title": "From Source Code to Machine Code",
+  "position": 8,
+  "type": "theory",
+  "topic_id": "9618-5.2",
+  "estimated_minutes": 10,
+  "objective_ids": [
+    "9618-5.2-01",
+    "9618-5.2-02"
+  ],
+  "prerequisites": [
+    "9618-5.1-u07"
+  ],
+  "content_file": "content.json"
+}

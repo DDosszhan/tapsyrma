@@ -3,6 +3,8 @@ from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 
+from exams.models import Student
+
 from .models import Course, Lesson, LessonAnswer, LessonProgress, LessonQuestion, Section
 
 
@@ -83,3 +85,44 @@ class ChapterAdminTests(TestCase):
         self.assertContains(self.client.get(topic_preview), "Preview · Published")
         self.assertEqual(self.client.post(chapter_change, fields).status_code, 302)
         self.assertContains(self.client.get(topic_preview), "Preview · Draft")
+
+    def test_objective_mastery_requires_both_permissions_and_shows_only_aggregate_evidence(self):
+        report_url = reverse("admin:courses_section_mastery", args=[self.chapter.pk])
+        change_url = reverse("admin:courses_section_change", args=[self.chapter.pk])
+        self.assertEqual(self.client.get(report_url).status_code, 302)
+        self.client.force_login(self.staff)
+
+        permissions = Permission.objects.filter(content_type__app_label="courses")
+        change_answer = permissions.get(codename="change_lessonanswer")
+        self.staff.user_permissions.add(change_answer)
+        self.assertEqual(self.client.get(report_url).status_code, 403)
+
+        self.staff.user_permissions.remove(change_answer)
+        self.staff.user_permissions.add(permissions.get(codename="view_section"))
+        self.assertEqual(self.client.get(report_url).status_code, 403)
+        self.assertNotContains(self.client.get(change_url), report_url)
+
+        self.lesson.objective_ids = ["cpu.arithmetic", "cpu.control"]
+        self.lesson.save(update_fields=["objective_ids"])
+        self.question.objective_ids = ["cpu.arithmetic"]
+        self.question.save(update_fields=["objective_ids"])
+        student = Student.objects.create(
+            user=get_user_model().objects.create_user("learner@example.invalid"),
+            name="Learner name stays private", grade=self.course.grade,
+        )
+        LessonAnswer.objects.create(
+            student=student, question=self.question, question_revision=self.question.revision,
+            answer="Learner response stays private", status=LessonAnswer.Status.INCORRECT, score=0,
+        )
+
+        self.staff.user_permissions.add(change_answer)
+        self.assertContains(self.client.get(change_url), report_url)
+        response = self.client.get(report_url)
+        self.assertContains(response, "cpu.arithmetic")
+        self.assertContains(response, "<strong>0%</strong>", html=True)
+        self.assertContains(response, "cpu.control")
+        self.assertContains(response, "No graded evidence")
+        self.assertNotContains(response, student.name)
+        self.assertNotContains(response, student.user.username)
+        self.assertNotContains(response, "Learner response stays private")
+        self.assertEqual(self.client.post(report_url).status_code, 405)

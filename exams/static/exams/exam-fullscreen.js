@@ -1,4 +1,4 @@
-import {initExamAttempt} from './attempt.js?v=4';
+import {initExamAttempt} from './attempt.js?v=7';
 
 const root = document.documentElement;
 // iPad can report a desktop user agent and use a trackpad as its primary pointer.

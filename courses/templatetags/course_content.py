@@ -2,10 +2,24 @@ import re
 
 from django import template
 from django.templatetags.static import static
-from django.utils.html import format_html, format_html_join
+from django.utils.html import escape, format_html, format_html_join
 
 
 register = template.Library()
+_INLINE_MARKDOWN = re.compile(r"(\*\*[^*\n]+\*\*|`[^`\n]+`)")
+
+
+@register.filter
+def portable_inline(value):
+    """Render only the emphasis and inline code present in authored text."""
+    def render_token(token):
+        if token.startswith("**") and token.endswith("**") and len(token) > 4:
+            return format_html("<strong>{}</strong>", escape(token[2:-2]))
+        if token.startswith("`") and token.endswith("`") and len(token) > 2:
+            return format_html("<code>{}</code>", escape(token[1:-1]))
+        return escape(token)
+
+    return format_html_join("", "{}", ((render_token(token),) for token in _INLINE_MARKDOWN.split(str(value))))
 
 DIAGRAMS = {
     "place-values": ("Binary place values and the number 45", "courses/diagrams/place-values.svg"),

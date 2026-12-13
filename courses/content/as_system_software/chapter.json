@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "course": {
+    "grade": 10,
+    "subject": "Computer Science"
+  },
+  "chapter": {
+    "title": "5. System Software",
+    "position": 5,
+    "description": "Operating systems, utilities, libraries, language translators and IDEs."
+  },
+  "topics": [
+    {
+      "id": "9618-5.1",
+      "title": "5.1 Operating Systems",
+      "position": 1,
+      "description": "OS management, utilities, libraries and DLLs."
+    },
+    {
+      "id": "9618-5.2",
+      "title": "5.2 Language Translators",
+      "position": 2,
+      "description": "Translators, Java and integrated development environments."
+    }
+  ]
+}

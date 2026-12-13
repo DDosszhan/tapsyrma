@@ -2,6 +2,9 @@
 <nav class="course-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'course_list' %}">My courses</a><span aria-hidden="true">›</span><span aria-current="page">{{ course.title }}</span></nav>
 <header class="course-header"><span class="course-kicker">{{ course.subject }} · Grade {{ course.grade }}</span><h1>{{ course.title }}</h1>
 {% if course.description %}<p>{{ course.description|linebreaksbr }}</p>{% endif %}</header>
+{% if resume_lesson %}
+  <p><a class="portal-button course-resume" href="{% url 'lesson_detail' course.pk resume_lesson.section_id resume_lesson.pk %}{{ resume_lesson.resume_anchor }}" data-continue-unit>Continue learning · Unit {{ resume_lesson.position|stringformat:"02d" }} · {{ resume_lesson.title }} →</a></p>
+{% endif %}
 <h2>Sections</h2>
 {% if sections %}<div class="course-grid section-grid">
 {% for section in sections %}<a class="course-card" href="{% url 'section_detail' course.pk section.pk %}">
@@ -9,7 +12,7 @@
   <p>{{ section.description|default:"Section lessons"|truncatechars:150 }}</p>
   <div class="course-stats"><span><strong>{{ section.opened_count }}</strong> of {{ section.lesson_count }} lesson{{ section.lesson_count|pluralize }} opened</span><span>Remaining: {{ section.remaining_count }}</span></div>
   {% if section.lesson_count %}<progress value="{{ section.opened_count }}" max="{{ section.lesson_count }}" aria-label="Lessons opened: {{ section.opened_count }} of {{ section.lesson_count }}"></progress>{% endif %}
-  <div class="course-stats"><span>Practice completed: {{ section.completed_count }}</span></div>
+  <div class="course-stats"><span>Units completed: {{ section.completed_count }}</span></div>
   <div class="course-arrow">Open section →</div>
 </a>{% endfor %}</div>
 {% else %}<div class="course-empty">Sections will appear here when the materials are published.</div>{% endif %}

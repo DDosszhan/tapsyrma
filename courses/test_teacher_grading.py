@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import TestCase
@@ -6,6 +8,7 @@ from django.utils import timezone
 
 from exams.models import Student
 
+from .jobs import check_answer
 from .models import Course, Lesson, LessonAnswer, LessonProgress, LessonQuestion, Section
 
 
@@ -77,6 +80,39 @@ class TeacherGradingTests(TestCase):
             self.apply_action(action)
             self.assertLess(self.answer.question_revision, self.question.revision)
             self.assertEqual((self.answer.score, self.answer.criteria_scores), (1, [1, 0]))
+
+    @patch("exams.ai.structured_response")
+    def test_portable_lesson_grading_and_teacher_override_respect_caps(self, response):
+        question = LessonQuestion(
+            lesson=self.lesson, position=2, kind=LessonQuestion.Kind.OPEN,
+            prompt="Give valid points about both responsibilities.", points=2,
+            model_answer="Private example.", grading_criterion="1: Private A\n1: Private B\n1: Private C",
+            interaction={
+                "grading_rule": "At most two marks across these two categories.",
+                "marking_model": {"type": "category_caps", "overall_cap": 2, "groups": [
+                    {"id": "first", "criterion_indexes": [0, 1], "cap": 2},
+                    {"id": "second", "criterion_indexes": [2], "cap": 1},
+                ]},
+            },
+        )
+        question.full_clean()
+        question.save()
+        self.answer = LessonAnswer.objects.create(
+            student=self.student, question=question, question_revision=question.revision,
+            answer="An active process, a system task, and a memory entry.",
+            status=LessonAnswer.Status.GRADING,
+        )
+        response.return_value = {"needs_review": False, "route": "", "criteria": [
+            {"score": 1, "evidence": "active process"}, {"score": 1, "evidence": "system task"},
+            {"score": 1, "evidence": "memory entry"},
+        ]}
+        check_answer(self.answer)
+        self.answer.refresh_from_db()
+        self.assertEqual((self.answer.score, self.answer.criteria_scores), (2, [1, 1, 0]))
+        self.assertEqual(question.student_marking_rows(), [{"criterion": "Marks awarded", "points": 2}])
+        self.apply_action("mark_incorrect")
+        self.apply_action("mark_correct")
+        self.assertEqual((self.answer.score, self.answer.criteria_scores), (2, []))
 
     def test_grading_actions_require_change_permission(self):
         staff = get_user_model().objects.create_user("staff@example.invalid", is_staff=True)

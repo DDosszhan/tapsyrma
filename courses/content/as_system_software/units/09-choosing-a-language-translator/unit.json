@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.2-u09",
+  "title": "Choosing a Language Translator",
+  "position": 9,
+  "type": "practice",
+  "topic_id": "9618-5.2",
+  "estimated_minutes": 10,
+  "objective_ids": [
+    "9618-5.2-01",
+    "9618-5.2-02"
+  ],
+  "prerequisites": [
+    "9618-5.2-u08"
+  ],
+  "content_file": "content.json",
+  "questions_file": "questions.json",
+  "total_marks": 12
+}

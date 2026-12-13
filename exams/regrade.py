@@ -4,8 +4,10 @@ import time
 from django.db import transaction
 from django.utils import timezone
 
+from question_engine import EXAM_STRUCTURED_KINDS, grade_single_choice, grade_structured
+
 from .ai import ManualReviewRequired, grade_open
-from .grading import AUTO_REVIEW_REASON, grade_structured
+from .grading import AUTO_REVIEW_REASON
 from .models import Attempt, Exam, GradeAppeal, Question, RegradeJob
 
 
@@ -37,18 +39,15 @@ def _fresh_grade(question, answer, exam_mode):
         return {"score": 0, "criteria": [0] * len(question.rubric),
                 "explanation": "This answer is awaiting teacher review.", "review_pending": True}
     if question.kind == Question.Kind.MCQ:
-        earned = question.points if answer == str(question.correct_option) else 0
-        return {"score": earned, "criteria": [earned],
-                "explanation": "Correct option." if earned else "The selected option is incorrect."}
-    if question.kind in (Question.Kind.CLOZE, Question.Kind.MATCHING,
-                         Question.Kind.MULTISELECT, Question.Kind.ORDERING):
+        return grade_single_choice(question, answer)
+    if question.kind in EXAM_STRUCTURED_KINDS:
         return grade_structured(question, answer)
     if not answer:
         return {"score": 0, "criteria": [0] * len(question.rubric), "explanation": "No answer was given."}
     try:
         return grade_open(question, answer)
     except ManualReviewRequired as exc:
-        if exam_mode == Exam.Mode.FIXED:
+        if exam_mode == Exam.Mode.FIXED and not question.curriculum_id:
             raise
         return {"score": 0, "criteria": [0] * len(question.rubric),
                 "explanation": "Automatic grading could not be confirmed. The answer was sent to the teacher.",

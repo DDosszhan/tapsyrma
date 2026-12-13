@@ -58,7 +58,7 @@ class Command(BaseCommand):
                             raise ValidationError("This invitation already has a question set.")
                         fields = ("slot", "kind", "points", "subtopic", "stem", "options", "interaction", "correct_option",
                                   "rubric", "model_answer", "subtopic_explanation", "answer_explanation", "image",
-                                  "grading_mode", "requires_image")
+                                  "grading_mode", "requires_image", "portable_data")
                         Question.objects.bulk_create([
                             Question(exam=locked.exam, invitation=locked,
                                      **{field: getattr(q, field) for field in fields}) for q in source

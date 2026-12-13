@@ -1,0 +1,294 @@
+[
+  {
+    "question_id": "9618-5-u15-q01",
+    "position": 1,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "Which OS management task controls access to another user's files?",
+    "option_a": "Translation",
+    "option_b": "File compression",
+    "option_c": "Security management",
+    "option_d": "Prettyprinting",
+    "correct_option": 3,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5-u15-q02",
+    "position": 2,
+    "active": true,
+    "kind": "short",
+    "points": 1,
+    "prompt": "Name the OS task that schedules running applications for CPU time.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "process management",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "state",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5-u15-q03",
+    "position": 3,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A school's magnetic hard disk has files stored in separated blocks. Name the utility and explain why it can help this type of disk.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Defragmentation software rearranges separated file blocks into contiguous runs, potentially reducing movement of a magnetic HDD's read/write head.",
+    "grading_criterion": "1: Identifies defragmentation software\n1: Explains contiguous blocks or reduced HDD head movement",
+    "student_guidance": "Choose a utility for separated HDD file blocks.\nExplain why the arrangement matters for this medium.",
+    "objective_ids": [
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5-u15-q04",
+    "position": 4,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A team develops three applications that all use the same tested image routine. Explain two benefits of placing the routine in a program library.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The library avoids rewriting the routine in each application and the tested routine reduces the chance of introducing separate new errors.",
+    "grading_criterion": "1: Explains code reuse or saved development effort\n1: Explains benefit of tested implementation or reduced duplicated errors",
+    "student_guidance": "Consider repeated development effort.\nConsider the value of an already tested routine.",
+    "objective_ids": [
+      "9618-5.1-04"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5-u15-q05",
+    "position": 5,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A high-level program must run often and be distributed without its source. Justify compiling it and give one limitation for later updates.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Compiling produces translated code that generally runs faster and can be distributed without source. A source change requires recompilation before a new executable is distributed.",
+    "grading_criterion": "1: Explains saved translated/distributable code\n1: Explains generally faster execution or source not distributed\n1: Explains recompilation needed after updates",
+    "student_guidance": "Describe what can be saved after translation.\nConsider a benefit for frequent use or distribution.\nExplain the update step after a source change.",
+    "objective_ids": [
+      "9618-5.2-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5-u15-q06",
+    "position": 6,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "Explain how a single Java console program can run on two different platforms in the simplified translation model.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The Java source is compiled to bytecode. Each platform has a suitable JVM. Both JVMs can execute the same bytecode on their respective platforms.",
+    "grading_criterion": "1: States source compiled to bytecode\n1: States a suitable JVM is needed on each platform\n1: Explains the same bytecode can be executed on both",
+    "student_guidance": "Name the intermediate translation output.\nIdentify what each target platform needs.\nExplain how the program can then run on both.",
+    "objective_ids": [
+      "9618-5.2-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5-u15-q07",
+    "position": 7,
+    "active": true,
+    "kind": "open",
+    "points": 4,
+    "prompt": "A calculated total is wrong, though the code has no reported syntax errors. Describe four IDE debugging actions or observations that can locate the fault.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Place a breakpoint before the calculation, run to it, single-step through the statements and inspect variables or expressions to see where the total first becomes wrong.",
+    "grading_criterion": "1: Sets a breakpoint near the calculation\n1: Runs to the breakpoint\n1: Single-steps through statements\n1: Inspects variables/expressions to find the first incorrect value",
+    "student_guidance": "Choose a pause point near the calculation.\nDescribe how to reach the pause point.\nDescribe controlled execution after pausing.\nIdentify the value or expression to inspect.",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "hard",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5-u15-q08",
+    "position": 8,
+    "active": true,
+    "kind": "open",
+    "points": 4,
+    "prompt": "A student opens several files while another program prints. Explain four OS responsibilities that keep the system usable.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The OS locates and reads named files, allocates memory to the programs, schedules CPU time between them and manages the printer output device.",
+    "grading_criterion": "1: Explains file organisation/retrieval\n1: Explains memory allocation/tracking\n1: Explains process scheduling\n1: Explains printer or peripheral management",
+    "student_guidance": "Address locating named data.\nAddress memory shared by programs.\nAddress CPU time shared by programs.\nAddress the output peripheral.",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "hard",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5-u15-q09",
+    "position": 9,
+    "active": true,
+    "kind": "open",
+    "points": 5,
+    "prompt": "A school PC reports disk errors, a project file cannot be opened and two applications depend on a missing DLL. Recommend recovery actions and a precaution for future recovery, then explain the library dependency.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Use disk analysis/repair to investigate storage faults and restore the project from a prior backup. Keep future backup copies separate from the faulty disk. Install the compatible DLL required by both applications: they use its shared routines at run time and can fail when it is absent.",
+    "grading_criterion": "1: Recommends disk analysis/repair for storage faults\n1: Recommends restoring a prior backup\n1: Recommends keeping future backups separate from the faulty disk\n1: States a compatible DLL must be installed\n1: Explains both applications depend on shared run-time library routines",
+    "student_guidance": "Address the reported storage fault.\nDescribe recovery of the lost project file.\nConsider where future recovery copies should be kept.\nIdentify what the two applications need at run time.\nExplain why the missing shared component affects both.",
+    "objective_ids": [
+      "9618-5.1-03",
+      "9618-5.1-04"
+    ],
+    "metadata": {
+      "difficulty": "hard",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5-u15-q10",
+    "position": 10,
+    "active": true,
+    "kind": "open",
+    "points": 5,
+    "prompt": "A developer tests a changing high-level program with an interpreter, then prepares it for frequent use. Explain the initial translator choice, a later alternative and one IDE feature that helps diagnose a wrong value.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "An interpreter allows the changed source to be run and errors to be reported as statements execute. A compiler can later produce translated code that generally runs faster, but changes require recompilation. A breakpoint with variable inspection can help find a wrong value.",
+    "grading_criterion": "1: Explains interpreter translates/executes during the test run\n1: Explains feedback or changed source can be tested quickly\n1: Identifies compiler as later alternative\n1: Explains compiled code generally runs faster or requires recompilation\n1: Identifies breakpoint, single stepping or variable inspection for wrong value",
+    "student_guidance": "Explain translation during the test run.\nConnect that behaviour to frequent source changes or error feedback.\nName the alternative translator for deployment.\nDescribe its execution or update trade-off.\nChoose an IDE debugging feature suited to a wrong value.",
+    "objective_ids": [
+      "9618-5.2-02",
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "hard",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  }
+]

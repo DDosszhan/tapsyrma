@@ -74,6 +74,57 @@ class ExamTabTests(TestCase):
         self.assertEqual(second.status, Attempt.Status.ACTIVE)
         self.assertEqual(self.client.session["invitation_id"], second.invitation_id)
 
+    def test_autosave_replay_is_safe_and_a_stale_page_cannot_replace_newer_answers(self):
+        attempt = self.start("first")
+        self.client.force_login(self.user)
+        url = reverse("exam_attempt", args=[attempt.pk])
+        page = self.client.get(url)
+        initial = page.context["answer_version"]
+        self.assertContains(page, f'name="answer_version" value="{initial}"')
+        self.assertContains(page, 'id="save-status"', count=1)
+        question = f"q_{attempt.question_ids[0]}"
+        first = {"attempt_id": attempt.pk, "answer_version": initial, question: "new draft"}
+        saved = self.client.post(reverse("exam_save"), first).json()
+        self.assertTrue(saved["saved"])
+        self.assertNotEqual(initial, saved["answer_version"])
+        # The connection drops after commit. An identical retry recovers the acknowledgement.
+        self.assertEqual(self.client.post(reverse("exam_save"), first).json(), saved)
+        second = {**first, "answer_version": saved["answer_version"], question: "latest draft"}
+        latest = self.client.post(reverse("exam_save"), second).json()
+        for endpoint in ("exam_save", "exam_submit"):
+            stale = self.client.post(reverse(endpoint), first, HTTP_ACCEPT="application/json")
+            self.assertEqual(stale.status_code, 412)
+            self.assertEqual(stale.json(), {"conflict": True})
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.status, Attempt.Status.ACTIVE)
+        self.assertEqual(attempt.answers, {str(attempt.question_ids[0]): "latest draft"})
+        self.assertEqual(self.client.get(url).context["answer_version"], latest["answer_version"])
+
+        final = {**second, "answer_version": latest["answer_version"], question: "one last edit"}
+        result = self.client.post(reverse("exam_submit"), final, HTTP_ACCEPT="application/json")
+        self.assertEqual(result.json(), {"submitted": True})
+        for endpoint in ("exam_save", "exam_submit"):
+            replay = self.client.post(reverse(endpoint), second, HTTP_ACCEPT="application/json")
+            self.assertEqual(replay.status_code, 409)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.status, Attempt.Status.PENDING)
+        self.assertEqual(attempt.answers, {str(attempt.question_ids[0]): "one last edit"})
+
+    def test_reconnect_cannot_extend_exam_deadline(self):
+        self.client.force_login(self.user)
+        for endpoint in ("exam_save", "exam_submit"):
+            attempt = self.start(endpoint)
+            version = self.client.get(reverse("exam_attempt", args=[attempt.pk])).context["answer_version"]
+            attempt.deadline_at = timezone.now() - timedelta(seconds=1)
+            attempt.save(update_fields=["deadline_at"])
+            question = str(attempt.question_ids[0])
+            data = {"attempt_id": attempt.pk, "answer_version": version, f"q_{question}": "late"}
+            response = self.client.post(reverse(endpoint), data, HTTP_ACCEPT="application/json")
+            self.assertEqual(response.status_code, 409)
+            attempt.refresh_from_db()
+            self.assertEqual(attempt.status, Attempt.Status.PENDING)
+            self.assertEqual(attempt.answers, {question: endpoint})
+
     def test_older_forms_cannot_overwrite_or_submit_a_different_selected_exam(self):
         first = self.start("first")
         second = self.start("second")

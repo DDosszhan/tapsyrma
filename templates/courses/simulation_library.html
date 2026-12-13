@@ -1,0 +1,21 @@
+{% extends "courses/base.html" %}
+{% load course_assets course_simulations %}
+{% block title %}Simulations{% endblock %}
+{% block course_scripts %}<script src="{% course_asset 'courses/simulations.js' %}" defer></script>{% endblock %}
+{% block content %}
+<nav class="course-breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'course_review' %}">Review</a><span aria-hidden="true">›</span>
+  <span aria-current="page">Simulations</span>
+</nav>
+<header class="section-header">
+  <h1>Simulations</h1>
+  {% if simulations %}
+    <ul class="simulation-library-index" aria-label="Jump to a simulation">
+      {% for item in simulations %}<li><a href="#{{ item.name }}">{{ item.title }}</a></li>{% endfor %}
+    </ul>
+  {% endif %}
+</header>
+{% for item in simulations %}
+  <div id="{{ item.name }}">{% render_simulation item.name item.params True %}</div>
+{% endfor %}
+{% endblock %}

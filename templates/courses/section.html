@@ -1,40 +1,75 @@
-{% extends "courses/base.html" %}{% load static course_content %}
+{% extends "courses/base.html" %}{% load static course_content course_assets %}
 {% block title %}{% if current %}{{ current.title }}{% else %}{{ section.title }}{% endif %}{% endblock %}
-{% block course_scripts %}{% if has_pending %}<script src="{% static 'courses/practice.js' %}" defer></script>{% endif %}{% endblock %}
+{% block course_scripts %}
+  {% if current %}<script src="{% course_asset 'courses/practice.js' %}" defer></script>{% endif %}
+  {% if current.content_blocks %}
+    <script src="{% course_asset 'courses/simulations.js' %}" defer></script>
+  {% endif %}
+{% endblock %}
 {% block content %}
+{% if unit_design %}
+{% include "courses/unit/path.html" %}
+{% else %}
 <div class="course-breadcrumb"><a href="{% url 'course_list' %}">My courses</a><span>›</span><a href="{% url 'course_detail' course.pk %}">{{ course.title }}</a><span>›</span>{% if section.parent %}<a href="{% url 'section_detail' course.pk section.parent.pk %}">{{ section.parent.title }}</a><span>›</span>{% endif %}<span>{{ section.title }}</span></div>
-{% for message in messages %}<p class="course-message">{{ message }}</p>{% endfor %}
 <header class="section-header"><span class="course-kicker">{% if section.parent %}Topic{% else %}Section {{ section.position }}{% endif %}</span><h1>{{ section.title }}</h1>
 {% if section.description %}<p>{{ section.description|linebreaksbr }}</p>{% endif %}</header>
-<div class="course-progress"><strong>{{ opened_count }} of {{ lesson_total }}</strong> lessons opened · {{ remaining_count }} remaining · <span data-practice-completed-count>{{ completed_count }}</span> with completed practice
+<div class="course-progress"><strong>{{ opened_count }} of {{ lesson_total }}</strong> units opened · {{ remaining_count }} remaining · <span data-practice-completed-count>{{ completed_count }}</span> completed
 {% if lesson_total %}<progress value="{{ opened_count }}" max="{{ lesson_total }}" aria-label="Section progress"></progress>{% endif %}</div>
 {% if subsections %}<h2>Topics</h2><div class="course-grid section-grid">
 {% for topic in subsections %}<a class="course-card" href="{% url 'section_detail' course.pk topic.pk %}">
   <span class="section-number">Topic {{ topic.position }}</span><h2>{{ topic.title }}</h2>
-  <p>{{ topic.description|default:"Lessons and practice"|truncatechars:150 }}</p>
-  <div class="course-stats"><span><strong>{{ topic.opened_count }}</strong> of {{ topic.lesson_count }} lesson{{ topic.lesson_count|pluralize }} opened</span><span>Remaining: {{ topic.remaining_count }}</span></div>
-  {% if topic.lesson_count %}<progress value="{{ topic.opened_count }}" max="{{ topic.lesson_count }}" aria-label="Lessons opened: {{ topic.opened_count }} of {{ topic.lesson_count }}"></progress>{% endif %}
-  <div class="course-stats"><span>Practice completed: {{ topic.completed_count }}</span></div>
+  <p>{{ topic.description|default:"Units and practice"|truncatechars:150 }}</p>
+  <div class="course-stats"><span><strong>{{ topic.opened_count }}</strong> of {{ topic.lesson_count }} unit{{ topic.lesson_count|pluralize }} opened</span><span>Remaining: {{ topic.remaining_count }}</span></div>
+  {% if topic.lesson_count %}<progress value="{{ topic.opened_count }}" max="{{ topic.lesson_count }}" aria-label="Units opened: {{ topic.opened_count }} of {{ topic.lesson_count }}"></progress>{% endif %}
+  <div class="course-stats"><span>Completed: {{ topic.completed_count }}</span></div>
   <div class="course-arrow">Open topic →</div>
 </a>{% endfor %}</div>{% endif %}
-{% if lessons %}<nav class="lesson-menu" aria-label="Section lessons">
-{% for lesson in lessons %}<a class="lesson-tab{% if lesson.is_opened %} is-opened{% endif %}{% if lesson.is_completed %} is-completed{% endif %}{% if current.pk == lesson.pk %} is-current{% endif %}" href="{% url 'lesson_detail' course.pk section.pk lesson.pk %}" title="Lesson {{ lesson.position }}: {{ lesson.title }} — {% if lesson.is_completed %}Practice completed{% elif lesson.is_opened %}Opened{% else %}Not opened{% endif %}" aria-label="Lesson {{ lesson.position }}: {{ lesson.title }} — {% if lesson.is_completed %}Practice completed{% elif lesson.is_opened %}Opened{% else %}Not opened{% endif %}"{% if current.pk == lesson.pk %} aria-current="page" data-practice-lesson-tab="{{ lesson.position }}: {{ lesson.title }}"{% endif %}>{{ lesson.position }}</a>{% endfor %}</nav>
-<div class="lesson-legend" aria-label="Lesson status legend"><span><i></i>Not opened</span><span><i class="is-opened"></i>Opened</span><span><i class="is-completed"></i>Practice completed</span></div>{% endif %}
+{% if lessons %}<nav class="lesson-menu" aria-label="Section units">
+{% for lesson in lessons %}<a class="lesson-tab{% if lesson.is_opened %} is-opened{% endif %}{% if lesson.is_completed %} is-completed{% endif %}{% if current.pk == lesson.pk %} is-current{% endif %}" href="{% url 'lesson_detail' course.pk section.pk lesson.pk %}" title="{{ lesson.unit_label }} {{ lesson.position }}: {{ lesson.title }} — {% if lesson.is_completed %}Completed{% elif lesson.is_opened %}Opened{% else %}Not opened{% endif %}" aria-label="{{ lesson.unit_label }} {{ lesson.position }}: {{ lesson.title }} — {% if lesson.is_completed %}Completed{% elif lesson.is_opened %}Opened{% else %}Not opened{% endif %}"{% if current.pk == lesson.pk %} aria-current="page" data-practice-lesson-tab="{{ lesson.position }}: {{ lesson.title }}"{% endif %}>{{ lesson.position }}</a>{% endfor %}
+{% if assessment %}<a class="lesson-tab" href="{% url 'enter' %}#exam-heading" title="{{ assessment.title }}" aria-label="Unit {{ assessment.portable_data.position }} {{ assessment.title }}. Use your exam code.">{{ assessment.portable_data.position }}</a>{% endif %}</nav>
+<div class="lesson-legend" aria-label="Unit status legend"><span><i></i>Not opened</span><span><i class="is-opened"></i>Opened</span><span><i class="is-completed"></i>Completed</span></div>{% if assessment %}<p class="muted">For Unit {{ assessment.portable_data.position }}, use the exam code from your teacher.</p>{% endif %}{% endif %}
+{% endif %}
+{% for message in messages %}<p class="course-message">{{ message }}</p>{% endfor %}
+{% if outline %}<div class="unit-shell">{% include "courses/unit/toc.html" %}{% endif %}
 {% if lessons %}<article class="lesson-panel">
-{% if current %}<span class="course-kicker">Lesson {{ current.position }}</span><h2>{{ current.title }}</h2>
-  {% if current.content %}<div class="lesson-content">{{ current.content|render_lesson_content }}</div>{% else %}<p class="muted">Lesson content has not been added yet.</p>{% endif %}
-  <div class="lesson-practice" id="practice" data-practice-url="{% url 'lesson_practice' course.pk section.pk current.pk %}">
-    <h3>Practice</h3>
-    {% if has_pending %}
-      <p data-practice-notice class="course-message" hidden><span role="status"></span>
-        <a href="{% url 'lesson_detail' course.pk section.pk current.pk %}#practice">Reload practice</a>
-      </p>
-      <noscript><p><a href="{% url 'lesson_detail' course.pk section.pk current.pk %}#practice">Check for grading updates</a></p></noscript>
+{% if current %}
+  {% if unit_design %}{% include "courses/unit/header.html" %}{% else %}
+  <div class="unit-meta"><span class="course-chip">{{ current.unit_label }}</span>{% if current.estimated_minutes %}<span class="course-chip">{{ current.estimated_minutes }} min</span>{% endif %}<span class="course-chip" data-unit-completion{% if not current.is_completed %} hidden{% endif %}>{% if current.lesson_type == 'mixed' %}Practice completed{% else %}Completed{% endif %}</span></div>
+  <h2>{{ current.title }}</h2>
+  {% endif %}
+  <div class="lesson-flow" id="practice" data-practice-url="{% url 'lesson_practice' course.pk section.pk current.pk %}">
+    {% if unit_design %}<span class="unit-visually-hidden" role="status" data-unit-submit-notice></span>{% endif %}
+    <p data-practice-notice class="course-message" hidden><span role="status"></span> <a href="{% url 'lesson_detail' course.pk section.pk current.pk %}#practice">Reload practice</a></p>
+    <div data-practice-questions data-practice-completed="{% if practice_completed %}1{% else %}0{% endif %}">
+      {% if not unit_design %}{% include "courses/_mastery_summary.html" %}{% endif %}
+      {% if display_blocks %}
+        <div class="lesson-content">
+        {% include "courses/_content_blocks.html" %}
+        </div>
+      {% elif current.content %}<div class="lesson-content">{{ current.content|render_lesson_content }}</div>
+      {% elif not questions %}<p class="muted">Lesson content has not been added yet.</p>{% endif %}
+      {% if remaining_questions %}
+        <div class="lesson-practice">
+          <h3>{% if current.lesson_type == 'mastery' %}Mastery practice{% else %}Practice{% endif %}</h3>
+          {% if progress_in_remaining %}{% include "courses/unit/progress.html" %}{% endif %}
+          {% for question in remaining_questions %}{% include "courses/_practice_question.html" %}{% endfor %}
+        </div>
+      {% endif %}
+      {% if not questions and current.lesson_type == 'mixed' %}<div class="lesson-practice"><h3>Practice</h3><p>No practice questions have been added to this lesson yet.</p></div>{% endif %}
+      {% if unit_design %}{% include "courses/unit/result.html" %}{% endif %}
+    </div>
+    {% if has_pending %}<noscript><p><a href="{% url 'lesson_detail' course.pk section.pk current.pk %}#practice">Check for grading updates</a></p></noscript>{% endif %}
+    {% if current.lesson_type == 'theory' and not current.is_completed %}
+      <form method="post" action="{% url 'complete_theory_unit' course.pk section.pk current.pk %}" class="learn-finish">
+        {% csrf_token %}<p>Finished reading? Complete any quick checks, then mark this Learn unit complete.</p>
+        <button type="submit"{% if unit_design %} data-unit-submit="Saving…"{% endif %}>Finish Learn unit</button>
+      </form>
     {% endif %}
-    {% include "courses/_practice_questions.html" %}
   </div>
-{% elif lessons %}<h2>Choose a lesson above</h2><p class="muted">Opened lessons turn green and section progress updates.</p>
-{% else %}<h2>No lessons yet</h2><p class="muted">The first lesson will appear here when it is added.</p>{% endif %}
+  {% if unit_design %}{% include "courses/unit/neighbours.html" %}{% endif %}
+{% elif lessons %}<h2>Choose a unit above</h2><p class="muted">Opened units turn green and section progress updates.</p>
+{% else %}<h2>No units yet</h2><p class="muted">The first unit will appear here when it is added.</p>{% endif %}
 </article>
-{% elif not subsections %}<div class="course-empty">Lessons will appear here when they are added.</div>{% endif %}
+{% if outline %}</div>{% endif %}
+{% elif not subsections %}<div class="course-empty">Units will appear here when they are added.</div>{% endif %}
 {% endblock %}

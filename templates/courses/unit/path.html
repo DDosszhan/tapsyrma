@@ -1,0 +1,23 @@
+<div class="unit-path">
+  <div class="course-breadcrumb">
+    {% if preview %}
+      <a href="{% url 'admin:courses_lesson_change' current.pk %}">Back to administration</a>
+      {% include "courses/unit/icon.html" with name="chevron" %}
+      <a href="{% url 'admin:courses_section_preview' section.pk %}">{{ section.title }}</a>
+    {% else %}
+      <a href="{% url 'course_detail' course.pk %}" title="{{ course.title }}">{{ course.subject }}</a>
+      {% include "courses/unit/icon.html" with name="chevron" %}
+      <a href="{% url 'section_detail' course.pk section.pk %}">{{ section.title }}</a>
+    {% endif %}
+  </div>
+  <details class="unit-picker">
+    <summary>{% include "courses/unit/icon.html" with name="grid" %} Units {% include "courses/unit/icon.html" with name="down" %}</summary>
+    <div class="unit-list">
+      <div class="picker-heading">
+        <a href="{% if preview %}{% url 'admin:courses_section_preview' section.pk %}{% else %}{% url 'section_detail' course.pk section.pk %}{% endif %}">Chapter map</a>
+        {% if not preview %}<span><span data-practice-completed-count>{{ completed_count }}</span> of {{ lesson_total }} completed</span>{% endif %}
+      </div>
+      {% include "courses/unit/rows.html" %}
+    </div>
+  </details>
+</div>

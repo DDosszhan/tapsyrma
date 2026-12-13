@@ -1,0 +1,43 @@
+{% include "courses/unit/icons.html" %}
+<header class="exam-heading unit-header">
+  <div class="unit-identity">
+    <span class="unit-type">{% include "courses/unit/icon.html" with name="focus" %} Assessment</span>
+    <span>Unit {{ exam.portable_data.position }}</span>
+  </div>
+  <h1>{{ exam.title }}</h1>
+  {% if result %}
+    {% if attempt.submitted_at %}
+      <p class="portal-meta">Submitted <time datetime="{{ attempt.submitted_at|date:'c' }}">{{ attempt.submitted_at|date:"j M Y, H:i" }}</time></p>
+    {% endif %}
+  {% else %}
+    <div class="unit-facts">
+      <span>{% include "courses/unit/icon.html" with name="questions" %}{{ exam.question_count }} question{{ exam.question_count|pluralize }}</span>
+      <span>{% include "courses/unit/icon.html" with name="points" %}{{ exam.total_points|floatformat:"-2" }} points</span>
+      {% if setup %}
+        <span>{% include "courses/unit/icon.html" with name="time" %}{{ exam.duration_minutes }} minutes</span>
+      {% endif %}
+      {% if not preview %}<span>{{ student.name }}</span>{% endif %}
+    </div>
+  {% endif %}
+  <svg class="unit-emblem" viewBox="0 0 196 136" fill="none" aria-hidden="true" focusable="false">
+    <defs>
+      <pattern id="assessment-dots" width="10" height="10" patternUnits="userSpaceOnUse">
+        <circle cx="3" cy="3" r="1.15" fill="currentColor" opacity=".24"/>
+      </pattern>
+    </defs>
+    <circle cx="99" cy="68" r="62" fill="var(--tint)"/>
+    <path fill="url(#assessment-dots)" d="M4 37h67v63H4zM120 15h66v93h-66z"/>
+    <g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+      <g transform="rotate(-9 94 68)">
+        <rect x="50" y="22" width="77" height="96" rx="8" fill="var(--mid)"/>
+        <path d="M59 21q0-6 6-6h49l21 21v69q0 6-6 6H65q-6 0-6-6z" fill="white"/>
+        <path d="M114 15v21h21z" fill="var(--soft)"/>
+        <path d="M74 35h22m-22 14h46M74 62h32M74 75h22"/>
+      </g>
+      <circle cx="132" cy="85" r="31" fill="var(--soft)"/>
+      <circle cx="132" cy="85" r="24" fill="#ffd062"/>
+      <path d="m121 85 8 8 15-17" stroke-width="4"/>
+      <path d="M26 24v12m-6-6h12m137 16v10m-5-5h10"/>
+    </g>
+  </svg>
+</header>

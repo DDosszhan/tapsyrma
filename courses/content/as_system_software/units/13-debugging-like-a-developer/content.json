@@ -1,0 +1,23 @@
+[
+  {
+    "type": "heading",
+    "text": "Apply what you learned",
+    "level": 2
+  },
+  {
+    "type": "paragraph",
+    "text": "Answer each question independently. Read the feedback after submitting your answer."
+  },
+  {
+    "type": "question_group",
+    "question_ids": [
+      "9618-5.2-u13-q01",
+      "9618-5.2-u13-q02",
+      "9618-5.2-u13-q03",
+      "9618-5.2-u13-q04",
+      "9618-5.2-u13-q05",
+      "9618-5.2-u13-q06",
+      "9618-5.2-u13-q07"
+    ]
+  }
+]

@@ -1,0 +1,234 @@
+[
+  {
+    "question_id": "9618-5.2-u14-q01",
+    "position": 1,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "A program is written with assembly mnemonics. Which translator is needed?",
+    "option_a": "Disk formatter",
+    "option_b": "Interpreter",
+    "option_c": "Prettyprinter",
+    "option_d": "Assembler",
+    "correct_option": 4,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.2-01"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u14-q02",
+    "position": 2,
+    "active": true,
+    "kind": "short",
+    "points": 1,
+    "prompt": "Name the intermediate code produced from Java source before a JVM runs it.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "bytecode",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.2-03"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "state",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u14-q03",
+    "position": 3,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A developer wants errors reported as reached during a test run. Select a translator and justify the choice.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "An interpreter is suitable because it translates and executes statements during a run and can report an error at the statement reached.",
+    "grading_criterion": "1: Selects an interpreter\n1: Links run-time translation/execution to error feedback",
+    "student_guidance": "Choose a translator for testing statements during a run.\nConnect its behaviour to error feedback.",
+    "objective_ids": [
+      "9618-5.2-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u14-q04",
+    "position": 4,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A developer needs to understand a large method but does not want to delete any code. Explain two IDE presentation features that help.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Prettyprint makes structure easier to read through consistent layout, while code folding hides less relevant blocks without deleting them.",
+    "grading_criterion": "1: Explains prettyprint or formatting\n1: Explains expand/collapse or code folding",
+    "student_guidance": "Describe how layout can be made clearer.\nDescribe how less relevant code can be hidden temporarily.",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u14-q05",
+    "position": 5,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "Explain the path from Java source to execution on two different operating systems.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Compile the source to bytecode. Install a suitable JVM for each operating system. Each JVM executes the same bytecode on its platform.",
+    "grading_criterion": "1: States source is compiled to bytecode\n1: States each platform needs its own suitable JVM\n1: Explains the same bytecode can execute through each JVM",
+    "student_guidance": "Identify the first translation stage.\nIdentify the platform-specific run-time requirement.\nExplain what form can be shared between platforms.",
+    "objective_ids": [
+      "9618-5.2-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u14-q06",
+    "position": 6,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A compiled application runs quickly for users, but programmers are making frequent changes. Explain one benefit and two drawbacks or costs of this choice.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Compiled code generally executes quickly and a distributable executable can hide source. Every source change must be recompiled and compile-time error reports may delay a test run until errors are fixed.",
+    "grading_criterion": "1: Explains faster execution or distributable code\n1: Explains need to recompile after changes\n1: Explains translation or error correction before execution",
+    "student_guidance": "Identify one benefit for users of the translated program.\nConsider what happens after a source change.\nConsider when translation errors are resolved.",
+    "objective_ids": [
+      "9618-5.2-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u14-q07",
+    "position": 7,
+    "active": true,
+    "kind": "open",
+    "points": 4,
+    "prompt": "A programmer sees a wrong value only after several iterations. Describe a four-step IDE debugging procedure.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Place a breakpoint before the loop. Run to the breakpoint. Single-step through iterations while inspecting the relevant variable or expression. Use the report window or observed values to identify the first incorrect change.",
+    "grading_criterion": "1: Sets a breakpoint before the suspected loop\n1: Runs to the breakpoint\n1: Uses single stepping through statements\n1: Inspects variables/expressions or report output to locate first wrong value",
+    "student_guidance": "Select a suitable pause point.\nState how to reach that point.\nDescribe controlled execution after the pause.\nIdentify what to inspect to find the fault.",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "hard",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u14-q08",
+    "position": 8,
+    "active": true,
+    "kind": "open",
+    "points": 4,
+    "prompt": "A team must choose between distributing a compiled application and asking users to run source with an interpreter. Explain two advantages and two limitations across the two approaches.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "A compiled application generally executes faster and can be distributed without source, but it must be recompiled after source changes. Interpreted source can be tested immediately during a run, but users need an interpreter and execution is generally slower.",
+    "grading_criterion": "1: Explains compiled execution speed\n1: Explains distribution without source or saved translated code\n1: Explains recompilation after source changes\n1: Explains interpreter dependency or slower run-time execution",
+    "student_guidance": "Compare run-time speed.\nConsider what form can be distributed.\nConsider updates to the source.\nIdentify a requirement or trade-off of interpretation.",
+    "objective_ids": [
+      "9618-5.2-02"
+    ],
+    "metadata": {
+      "difficulty": "hard",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  }
+]

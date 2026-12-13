@@ -1,0 +1,15 @@
+{% if question.interaction_view %}
+  {% include "questions/_lesson_widget.html" %}
+{% elif question.kind == 'mcq' %}
+  <fieldset aria-labelledby="prompt-{{ question.pk }}">
+    {% for option in question.options %}
+      <label class="practice-option"><input type="radio" name="{% if preview_inputs %}preview-{{ question.pk }}{% else %}answer{% endif %}" value="{{ forloop.counter }}" required> {{ option }}</label>
+    {% endfor %}
+  </fieldset>
+{% elif question.kind == 'short' %}
+  <label for="answer-{{ question.pk }}">Your answer</label>
+  <input id="answer-{{ question.pk }}" type="text" name="answer" maxlength="500" required>
+{% else %}
+  <label for="answer-{{ question.pk }}">Your answer</label>
+  <textarea id="answer-{{ question.pk }}" name="answer" maxlength="2000" required></textarea>
+{% endif %}

@@ -1,0 +1,64 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/changelists.css' %}">
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:courses_section_changelist' %}">Sections</a>
+  {% if section.parent %}
+    &rsaquo; <a href="{% url 'admin:courses_section_mastery' section.parent_id %}">{{ section.parent.title }}</a>
+  {% endif %}
+  &rsaquo; <a href="{% url 'admin:courses_section_change' section.pk %}">{{ section.title }}</a>
+  &rsaquo; Objective mastery
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p><strong>{{ section.course }}</strong> · {{ section.title }}</p>
+  <p>For each active, tagged question, a learner’s first attempt on the current version counts once graded. The percentage is the share of available points earned on those responses.</p>
+  {% if not section.parent_id %}<p>This report includes the chapter and its topics.</p>{% endif %}
+  <p>The cohort includes {{ mastery.cohort_size }} learner{{ mastery.cohort_size|pluralize }} with active accounts in this grade. Coverage shows how many of them have a graded first attempt for each objective.</p>
+  {% if mastery.objectives %}
+    <div class="module" id="changelist">
+      <div class="results">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Objective</th>
+              <th scope="col">First attempt score</th>
+              <th scope="col">Learners assessed</th>
+              <th scope="col">Graded responses</th>
+              <th scope="col">Tagged questions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in mastery.objectives %}
+              <tr>
+                <th scope="row">{{ row.objective_id }}</th>
+                <td>
+                  {% if row.percent is None %}
+                    No graded evidence
+                  {% else %}
+                    <strong>{{ row.percent|floatformat:"-1" }}%</strong> ({{ row.earned_points }}/{{ row.available_points }} points)
+                  {% endif %}
+                </td>
+                <td>{{ row.assessed_students }} of {{ mastery.cohort_size }}</td>
+                <td>{{ row.graded_responses }}</td>
+                <td>{{ row.question_count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <p>No learning objectives have been tagged in this section.</p>
+  {% endif %}
+</div>
+{% endblock %}

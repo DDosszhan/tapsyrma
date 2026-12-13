@@ -1,5 +1,11 @@
 {% extends "admin/change_form.html" %}
 {% block object-tools-items %}
   <li><a href="{% url 'admin:courses_section_preview' original.pk %}">Preview</a></li>
+  {% if can_view_objective_mastery %}
+    <li><a href="{% url 'admin:courses_section_mastery' original.pk %}">Objective mastery</a></li>
+  {% endif %}
+  {% if can_view_sources %}
+    <li><a href="{% url 'admin:courses_section_sources' original.pk %}">Teacher sources</a></li>
+  {% endif %}
   {{ block.super }}
 {% endblock %}

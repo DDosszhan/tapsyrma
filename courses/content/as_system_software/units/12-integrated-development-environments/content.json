@@ -1,0 +1,67 @@
+[
+  {
+    "type": "heading",
+    "text": "Which IDE feature helps at each stage?",
+    "level": 2
+  },
+  {
+    "type": "paragraph",
+    "text": "An integrated development environment brings editing, running and debugging tools together. It can help you work faster, but it cannot guarantee that a program has correct logic."
+  },
+  {
+    "type": "table",
+    "headers": [
+      "Need",
+      "IDE feature",
+      "What you see"
+    ],
+    "rows": [
+      [
+        "Coding",
+        "Context-sensitive prompts",
+        "Suggestions relevant to the current code position."
+      ],
+      [
+        "Initial error detection",
+        "Dynamic syntax checks",
+        "A possible syntax error flagged while editing."
+      ],
+      [
+        "Presentation",
+        "Prettyprint; expand and collapse code blocks",
+        "Consistent layout and less visual clutter."
+      ],
+      [
+        "Debugging",
+        "Breakpoint; single stepping",
+        "Execution pauses at a selected line and moves one statement at a time."
+      ],
+      [
+        "Debugging",
+        "Variables, expressions and report window",
+        "Current values and diagnostic messages can be inspected."
+      ]
+    ]
+  },
+  {
+    "type": "worked_example",
+    "title": "Find an incorrect total",
+    "steps": [
+      "Place a breakpoint before the total is displayed.",
+      "Run the program and inspect the current variables.",
+      "Single-step through the calculation to find the statement that changes the total incorrectly."
+    ]
+  },
+  {
+    "type": "callout",
+    "variant": "common_mistake",
+    "text": "A dynamic syntax check can flag malformed code but cannot prove that the algorithm produces the intended result."
+  },
+  {
+    "type": "summary",
+    "items": [
+      "Coding and presentation features assist writing and reading code.",
+      "Breakpoints, stepping and value inspection assist debugging."
+    ]
+  }
+]

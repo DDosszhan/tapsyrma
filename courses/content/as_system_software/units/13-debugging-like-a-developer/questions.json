@@ -1,0 +1,205 @@
+[
+  {
+    "question_id": "9618-5.2-u13-q01",
+    "position": 1,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "Which IDE feature pauses execution at a chosen line?",
+    "option_a": "File compression",
+    "option_b": "Prettyprint",
+    "option_c": "Breakpoint",
+    "option_d": "Context-sensitive prompt",
+    "correct_option": 3,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u13-q02",
+    "position": 2,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "Which IDE feature flags a possible missing bracket while code is being edited?",
+    "option_a": "Breakpoint",
+    "option_b": "Dynamic syntax check",
+    "option_c": "Code folding",
+    "option_d": "Backup",
+    "correct_option": 2,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u13-q03",
+    "position": 3,
+    "active": true,
+    "kind": "short",
+    "points": 1,
+    "prompt": "Name the debugging action that executes one statement at a time.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "single stepping\nsingle-stepping\nstep through",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "state",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u13-q04",
+    "position": 4,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A developer cannot see the structure of a long nested program. Name two IDE presentation features that help.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Prettyprint makes indentation consistent, and collapsing code blocks hides sections that are not currently relevant.",
+    "grading_criterion": "1: Identifies prettyprint or automatic formatting\n1: Identifies expand/collapse or code folding",
+    "student_guidance": "Choose a feature that improves layout.\nChoose a feature that hides irrelevant sections temporarily.",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "name",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u13-q05",
+    "position": 5,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A student types an unfamiliar function call. Explain how context-sensitive prompts help and why the suggestion still needs checking.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Context-sensitive prompts suggest names or parameters relevant to the current code. The programmer must still check that the selected function matches the intended logic.",
+    "grading_criterion": "1: Explains suggestions depend on current code context\n1: Explains programmer still checks suitability or logic",
+    "student_guidance": "Describe how the suggestions respond to the current code.\nExplain what the programmer must still decide.",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u13-q06",
+    "position": 6,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A total becomes incorrect during a loop. Explain how a breakpoint, single stepping and variable display can help locate the fault.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Set a breakpoint before the loop, step through each iteration and watch the total in the variable display to find where it first becomes wrong.",
+    "grading_criterion": "1: Places a breakpoint before the suspected calculation\n1: Uses single stepping through statements or iterations\n1: Inspects variable value to identify the first incorrect change",
+    "student_guidance": "Choose where execution should pause.\nDescribe how to move through the loop.\nIdentify the value to watch for the first incorrect change.",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u13-q07",
+    "position": 7,
+    "active": true,
+    "kind": "open",
+    "points": 4,
+    "prompt": "A programmer has code with poor indentation, a misspelled identifier and a wrong final value. Choose four relevant IDE actions or features and explain what each reveals or improves.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Prettyprint repairs layout; dynamic syntax checks may flag the misspelled identifier; a breakpoint pauses before the calculation; inspecting expressions or variables while single stepping shows where the value changes incorrectly.",
+    "grading_criterion": "1: Uses prettyprint or formatting for layout\n1: Uses dynamic syntax checks for possible code error\n1: Uses a breakpoint to pause near the fault\n1: Uses variable/expression inspection or single stepping to locate the wrong value",
+    "student_guidance": "Address the indentation problem.\nAddress the possible name error.\nChoose where to pause execution.\nDescribe how to trace the wrong value.",
+    "objective_ids": [
+      "9618-5.2-04"
+    ],
+    "metadata": {
+      "difficulty": "hard",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "type": "heading",
+    "text": "Why reuse code?",
+    "level": 2
+  },
+  {
+    "type": "paragraph",
+    "text": "Developers can call an existing program library routine instead of writing every operation again. A tested routine can reduce development time and the chance of introducing a new error, although the application still needs a compatible library."
+  },
+  {
+    "type": "definition",
+    "term": "Program library",
+    "text": "A collection of prewritten routines that other programs can use."
+  },
+  {
+    "type": "definition",
+    "term": "Dynamic Link Library (DLL)",
+    "text": "A library whose routines can be linked to a program when it runs rather than copied into every executable in advance."
+  },
+  {
+    "type": "worked_example",
+    "title": "Sharing a display routine",
+    "steps": [
+      "Two applications need the same display routine.",
+      "Both call a compatible library routine.",
+      "The developer maintains one shared implementation, while each application still depends on the required library being available."
+    ]
+  },
+  {
+    "type": "callout",
+    "variant": "common_mistake",
+    "text": "Using a library does not mean the whole application was written by somebody else."
+  },
+  {
+    "type": "summary",
+    "items": [
+      "Libraries enable code reuse.",
+      "DLLs can share code at run time, but compatibility and availability matter."
+    ]
+  }
+]

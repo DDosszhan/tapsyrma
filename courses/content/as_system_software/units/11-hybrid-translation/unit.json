@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.2-u11",
+  "title": "Hybrid Translation",
+  "position": 11,
+  "type": "practice",
+  "topic_id": "9618-5.2",
+  "estimated_minutes": 8,
+  "objective_ids": [
+    "9618-5.2-03"
+  ],
+  "prerequisites": [
+    "9618-5.2-u10"
+  ],
+  "content_file": "content.json",
+  "questions_file": "questions.json",
+  "total_marks": 8
+}

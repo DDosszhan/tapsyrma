@@ -1,0 +1,33 @@
+{% load question_tags %}
+{% with lettered=widget.options|lettered_matching %}
+  {% if repeats %}
+    <p>Choose a category for each item:</p>
+  {% else %}
+    {% if ordering %}
+      <p>Place the items in the correct order. Choose the {% if lettered %}letter{% else %}item number{% endif %} for each position:</p>
+    {% else %}
+      <p>Choose the {% if lettered %}lettered{% else %}numbered{% endif %} option for each item:</p>
+    {% endif %}
+    <ol class="matching-choices{% if lettered %} matching-choices--lettered{% endif %}" role="list" id="choices-{{ q.id }}">
+      {% for option in widget.options %}<li>{{ option }}</li>{% endfor %}
+    </ol>
+  {% endif %}
+  {% for row in rows %}
+    {% with selected=answers|dict_get:q.id|list_get:forloop.counter0 %}
+      <label class="matching-row">
+        {% if ordering %}Position {{ forloop.counter }}{% else %}{{ row }}{% endif %}
+        <select class="matching-select" name="q_{{ q.id }}_{{ forloop.counter0 }}"{% if not repeats %} aria-describedby="choices-{{ q.id }}"{% endif %}>
+          <option value="">{% if ordering %}Choose an item{% else %}Choose a match{% endif %}</option>
+          {% for option in widget.options %}
+            <option value="{{ forloop.counter0 }}" {% if selected == forloop.counter0|stringformat:'s' %}selected{% endif %}>{% if repeats %}{{ option }}{% elif lesson_widget %}{% if not lettered %}{{ forloop.counter }}. {% endif %}{{ option }}{% elif lettered %}{{ option|first }}{% elif ordering %}Item {{ forloop.counter }}{% else %}Option {{ forloop.counter }}{% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+    {% endwith %}
+  {% endfor %}
+  {% if lesson_widget %}
+    <div class="match-progress" hidden>
+      <span role="status"></span> <button type="button" hidden></button>
+    </div>
+  {% endif %}
+{% endwith %}

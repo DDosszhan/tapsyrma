@@ -1,0 +1,40 @@
+{% load unit_progress %}
+{% if unit_design and questions and not preview %}
+  {% question_overview questions as progress %}
+  <div id="unit-result" data-unit-result aria-live="polite">
+    {% if progress.answered %}
+      {% if mastery and not progress.held %}
+        {% include "courses/_mastery_summary.html" %}
+      {% endif %}
+      <div class="unit-result">
+        {% if progress.first.unanswered %}
+          <strong>{{ progress.answered }} of {{ questions|length }} answered</strong>
+          <a href="#question-{{ progress.first.unanswered.pk }}">Continue with question {{ progress.first.unanswered.position }} →</a>
+        {% else %}
+          {% if progress.scored and not mastery %}
+            <strong>Latest answers · {{ progress.earned }}/{{ progress.possible }} points</strong>
+          {% endif %}
+          {% if progress.first.error %}
+            <a href="#question-{{ progress.first.error.pk }}">Resubmit question {{ progress.first.error.position }} →</a>
+          {% elif progress.first.incorrect %}
+            <a href="#question-{{ progress.first.incorrect.pk }}">Review question {{ progress.first.incorrect.position }} →</a>
+          {% elif progress.first.pending %}
+            <a href="#question-{{ progress.first.pending.pk }}">Grading in progress →</a>
+          {% elif progress.first.review %}
+            <a href="#question-{{ progress.first.review.pk }}">Awaiting teacher review →</a>
+          {% elif progress.scored %}
+            {% if mastery and mastery.first_points is not None and not mastery.mastered %}
+              <a href="{% url 'course_review' %}">Open Review →</a>
+            {% elif practice_completed and mastery and mastery.first_points is None %}
+              <span>All questions completed · first pass pending</span>
+            {% elif practice_completed %}
+              <span>Unit completed</span>
+            {% else %}
+              <span>All checks correct</span>
+            {% endif %}
+          {% endif %}
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endif %}

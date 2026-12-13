@@ -1,0 +1,71 @@
+[
+  {
+    "type": "heading",
+    "text": "Why does a computer need an operating system?",
+    "level": 2
+  },
+  {
+    "type": "paragraph",
+    "text": "A user opens two applications, saves a file and prints a page. The applications request services, while the operating system coordinates the computer's resources and provides a way to use them."
+  },
+  {
+    "type": "definition",
+    "term": "Operating system (OS)",
+    "text": "System software that manages hardware and provides services and an interface for users and application programs."
+  },
+  {
+    "type": "heading",
+    "text": "From user request to hardware",
+    "level": 3
+  },
+  {
+    "type": "worked_example",
+    "title": "Printing a document",
+    "steps": [
+      "The user selects Print in an application.",
+      "The application sends a print request to the OS.",
+      "The OS uses its hardware management services and printer driver to send data to the printer."
+    ]
+  },
+  {
+    "type": "table",
+    "headers": [
+      "Management task",
+      "What the OS does"
+    ],
+    "rows": [
+      [
+        "Memory",
+        "Allocates memory to running programs and tracks what is available."
+      ],
+      [
+        "Processes",
+        "Schedules programs so the CPU can serve several tasks."
+      ],
+      [
+        "Files",
+        "Organises, names, stores and retrieves files."
+      ],
+      [
+        "Hardware",
+        "Controls input, output and peripheral devices."
+      ],
+      [
+        "Security",
+        "Applies user access rights and protects system resources."
+      ]
+    ]
+  },
+  {
+    "type": "callout",
+    "variant": "common_mistake",
+    "text": "The OS manages resources; it is not the same thing as an application such as a word processor."
+  },
+  {
+    "type": "summary",
+    "items": [
+      "The OS sits between applications and hardware.",
+      "Its management tasks include memory, files, security, hardware and processes."
+    ]
+  }
+]

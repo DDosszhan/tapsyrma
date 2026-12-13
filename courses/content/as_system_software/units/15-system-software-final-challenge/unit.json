@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "id": "9618-5-u15",
+  "title": "System Software Final Challenge",
+  "position": 15,
+  "type": "mastery",
+  "topic_id": null,
+  "estimated_minutes": 20,
+  "objective_ids": [
+    "9618-5.1-01",
+    "9618-5.1-02",
+    "9618-5.1-03",
+    "9618-5.1-04",
+    "9618-5.2-01",
+    "9618-5.2-02",
+    "9618-5.2-03",
+    "9618-5.2-04"
+  ],
+  "prerequisites": [
+    "9618-5.1-u07",
+    "9618-5.2-u14"
+  ],
+  "content_file": "content.json",
+  "questions_file": "questions.json",
+  "total_marks": 30
+}

@@ -1,0 +1,147 @@
+[
+  {
+    "question_id": "9618-5.1-u06-q01",
+    "position": 1,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "Which option is an example of code reuse through a program library?",
+    "option_a": "Formatting a hard disk",
+    "option_b": "Writing the same sorting code in every application",
+    "option_c": "Replacing the operating system",
+    "option_d": "Calling an existing tested sorting routine",
+    "correct_option": 4,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-04"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u06-q02",
+    "position": 2,
+    "active": true,
+    "kind": "short",
+    "points": 1,
+    "prompt": "What does the abbreviation DLL stand for?",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "dynamic link library",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-04"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "state",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u06-q03",
+    "position": 3,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A team needs a reliable date-formatting operation. Explain two benefits of using an existing library routine.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Using a library routine saves development time and a previously tested routine can reduce newly introduced errors.",
+    "grading_criterion": "1: Explains reduced development time or effort\n1: Explains benefit of a tested routine or fewer new errors",
+    "student_guidance": "Consider the time spent writing a routine.\nConsider the evidence that an existing routine works.",
+    "objective_ids": [
+      "9618-5.1-04"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u06-q04",
+    "position": 4,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "Two applications use the same compatible DLL. Explain a benefit of dynamic linking and a condition required for the applications to run.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Both applications can use a shared library routine rather than each carrying its own copy. This can simplify maintenance or reduce duplicated code. The required compatible DLL must be available at run time.",
+    "grading_criterion": "1: Explains sharing a library routine at run time\n1: Explains reduced duplication or simpler maintenance\n1: States that the correct compatible DLL must be available",
+    "student_guidance": "Explain when the shared routine is made available.\nConsider duplicated copies or maintenance work.\nState what must exist on the computer at run time.",
+    "objective_ids": [
+      "9618-5.1-04"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u06-q05",
+    "position": 5,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A developer copies an untested routine into five programs. Explain why a maintained program library could be preferable, while identifying one remaining risk.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "A shared maintained library avoids five separate copies, so an update can be made centrally. A tested library may reduce mistakes, but the programs still depend on a compatible version being present.",
+    "grading_criterion": "1: Explains reduced duplication or central maintenance\n1: Explains value of tested reusable code\n1: Identifies compatibility or library availability as a risk",
+    "student_guidance": "Compare maintaining one routine with maintaining five copies.\nConsider the value of testing the reused routine.\nIdentify a dependency the applications still have.",
+    "objective_ids": [
+      "9618-5.1-04"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  }
+]

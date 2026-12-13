@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.1-u05",
+  "title": "Program Libraries and DLLs",
+  "position": 5,
+  "type": "theory",
+  "topic_id": "9618-5.1",
+  "estimated_minutes": 5,
+  "objective_ids": [
+    "9618-5.1-04"
+  ],
+  "prerequisites": [
+    "9618-5.1-u04"
+  ],
+  "content_file": "content.json"
+}

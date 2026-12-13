@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import json
 import mimetypes
 import secrets
 from types import SimpleNamespace
@@ -17,7 +18,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from courses.models import Course
+from courses.models import Course, Section
+from question_engine import EXAM_STRUCTURED_KINDS, read_structured_answer, valid_option_index
 
 from .models import Attempt, AttemptVisibilityEvent, Exam, GradeAppeal, Invitation, Question, SharedCode
 from .grading import AUTO_REVIEW_REASON
@@ -26,6 +28,7 @@ from .part_answers import format_parts_answer, is_parts_question, read_parts_ans
 
 
 EXAM_CLOSED_MESSAGE = "This exam is not open for new attempts."
+PERSONAL_RETAKE_MESSAGE = "Ask your teacher for a personal code to retake this assessment."
 
 
 def _running_attempts():
@@ -43,9 +46,10 @@ def _latest_work(student):
     work = (Attempt.objects.filter(invitation__student=student).exclude(status=Attempt.Status.ACTIVE)
             .select_related("invitation__exam")
             .only("status", "score", "submitted_at", "started_at", "invitation__exam__title",
-                  "invitation__exam__total_points")
+                  "invitation__exam__total_points", "invitation__exam__portable_data",
+                  "invitation__exam__answers_released")
             .order_by(Coalesce("submitted_at", "started_at").desc(), "-pk").first())
-    if work and work.status == Attempt.Status.DONE:
+    if work and work.status == Attempt.Status.DONE and not work.invitation.exam.feedback_waits_for_release:
         # Automatic referrals and appeals share a table. Only show "Appeal pending"
         # for a student request or a student note added to a referral.
         work.appeal_count = work.pending_appeal_count = work.pending_review_count = 0
@@ -81,6 +85,12 @@ def _select_invitation(request, invitation):
         return _render_home(request, EXAM_CLOSED_MESSAGE)
     request.session["invitation_id"] = invitation.pk
     return redirect("exam_session")
+
+
+def _requires_personal_retake(exam, student_id, *, invitation_id=None):
+    return (exam.portable_data.get("attempt_policy") == "one_attempt_unless_teacher_allows_retake"
+            and Attempt.objects.filter(invitation__exam=exam, invitation__student_id=student_id)
+            .exclude(invitation_id=invitation_id).exists())
 
 
 def enter(request):
@@ -139,6 +149,8 @@ def choose_exam(request):
                                                            grade=student.grade).first()
             if not locked.is_active or locked.expires_at < timezone.now() or not exam:
                 return render(request, "exams/choose.html", {"error": "This exam or code is no longer available.", "exams": exams})
+            if _requires_personal_retake(exam, student.pk):
+                return render(request, "exams/choose.html", {"error": PERSONAL_RETAKE_MESSAGE, "exams": exams})
             invitation, _ = Invitation.objects.get_or_create(
                 shared_code=locked, student=student,
                 defaults={"exam": exam, "code_hash": secrets.token_hex(32),
@@ -164,12 +176,26 @@ def _questions(attempt):
     return [by_id[pk] for pk in attempt.question_ids]
 
 
+def _assessment_chapter(invitation):
+    if invitation.exam.is_system_software_assessment:
+        return Section.objects.filter(
+            assessment=invitation.exam, parent__isnull=True, published=True,
+            course__published=True, course__grade=invitation.student.grade,
+        ).only("title", "course_id").first()
+
+
 @login_required
 @require_GET
 def preview(request, exam_id):
+    exams = Exam.objects.filter(mode=Exam.Mode.FIXED)
     if not request.user.is_superuser:
-        raise PermissionDenied
-    exam = get_object_or_404(Exam, pk=exam_id, mode=Exam.Mode.FIXED)
+        if not request.user.is_staff or not (
+            request.user.has_perm("courses.view_section") or request.user.has_perm("courses.change_section")
+        ):
+            raise PermissionDenied
+        exams = exams.filter(pk__in=Section.objects.filter(assessment__isnull=False).values("assessment_id"))
+        exams = exams.exclude(portable_data={})
+    exam = get_object_or_404(exams, pk=exam_id)
     questions = list(exam.questions.filter(invitation__isnull=True).order_by("slot"))
     student = SimpleNamespace(name="Student preview")
     attempt = SimpleNamespace(invitation=SimpleNamespace(exam=exam, student=student), deadline_at=None)
@@ -215,9 +241,17 @@ def _close_expired(attempt):
     return False
 
 
-def _valid_index(value, upper):
-    return (value.isascii() and value.isdigit() and len(value) <= 3
-            and str(int(value)) == value and int(value) < upper)
+def _answer_version(attempt):
+    """Compare the saved answers under the attempt lock without storing client counters."""
+    snapshot = json.dumps([attempt.pk, attempt.answers], sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(snapshot.encode()).hexdigest()
+
+
+def _stale_answers(request, attempt, answers):
+    # Old, already open forms have no version. An identical replay is safe when
+    # the previous write committed but its acknowledgement never reached the tab.
+    version = request.POST.get("answer_version")
+    return version is not None and answers != attempt.answers and version != _answer_version(attempt)
 
 
 def _show_attempt(request, attempt, *, scoped):
@@ -231,6 +265,7 @@ def _show_attempt(request, attempt, *, scoped):
         return redirect("exam_result")
     remaining_seconds = max(0, int((attempt.deadline_at - timezone.now()).total_seconds())) if attempt.deadline_at else None
     return render(request, "exams/attempt.html", {"attempt": attempt, "questions": _questions(attempt),
+                                                  "answer_version": _answer_version(attempt),
                                                   "answers": attempt.answers, "remaining_seconds": remaining_seconds})
 
 
@@ -250,13 +285,15 @@ def session(request):
     if request.method == "POST":
         with transaction.atomic():
             # A student can have the start page open when the exam is unpublished.
-            exam = Exam.objects.select_for_update().only("published", "question_count", "duration_minutes").get(
-                pk=invitation.exam_id)
+            exam = Exam.objects.select_for_update().only(
+                "published", "question_count", "duration_minutes", "portable_data").get(pk=invitation.exam_id)
             locked = Invitation.objects.select_for_update().get(pk=invitation.pk)
             if not exam.published:
                 if Attempt.objects.filter(invitation=locked).exists():
                     return redirect("exam_session")
                 return _render_home(request, EXAM_CLOSED_MESSAGE)
+            if locked.shared_code_id and _requires_personal_retake(exam, locked.student_id, invitation_id=locked.pk):
+                return _render_home(request, PERSONAL_RETAKE_MESSAGE)
             if locked.expires_at < timezone.now():
                 return render(request, "exams/ready.html", {"invitation": locked, "expired": True})
             ids = list(locked.questions.order_by("slot").values_list("id", flat=True))
@@ -268,65 +305,19 @@ def session(request):
         return redirect("exam_session")
     if not invitation.exam.published:
         return _render_home(request, EXAM_CLOSED_MESSAGE)
-    return render(request, "exams/ready.html", {"invitation": invitation,
+    if invitation.shared_code_id and _requires_personal_retake(
+        invitation.exam, invitation.student_id, invitation_id=invitation.pk,
+    ):
+        return _render_home(request, PERSONAL_RETAKE_MESSAGE)
+    return render(request, "exams/ready.html", {"invitation": invitation, "chapter": _assessment_chapter(invitation),
                                                  "expired": invitation.expires_at < timezone.now()})
 
 
 def _read_answers(request, questions, *, final=False):
     answers = {}
     for q in questions:
-        if q.kind == "multiselect":
-            if len(q.options) != 4 or f"q_{q.id}" in request.POST:
-                raise ValueError("Invalid question configuration.")
-            prefix = f"q_{q.id}_"
-            if any(not _valid_index(key[len(prefix):], 4)
-                   for key in request.POST if key.startswith(prefix)):
-                raise ValueError("Invalid answer field.")
-            selected = []
-            for index in range(4):
-                posted = request.POST.getlist(f"{prefix}{index}")
-                if len(posted) > 1 or (posted and posted[0] != "1"):
-                    raise ValueError("Invalid multiple-choice value.")
-                if posted:
-                    selected.append(str(index))
-            if len(selected) > q.points:
-                raise ValueError(f"Select no more than {q.points} options.")
-            if (final and (q.interaction or {}).get("selection_rule") == "exact_correct_only"
-                    and 0 < len(selected) < q.points):
-                raise ValueError(f"Select exactly {q.points} options or leave the question unanswered.")
-            answers[str(q.id)] = selected
-            continue
-        if q.kind in ("cloze", "matching", "ordering"):
-            interaction = q.interaction or {}
-            count = len(interaction.get("left", [])) if q.kind == "matching" else len(interaction.get("answers", []))
-            if not 1 <= count <= 100 or f"q_{q.id}" in request.POST:
-                raise ValueError("Invalid question configuration.")
-            if q.kind == "ordering" and len(q.options) != count:
-                raise ValueError("Invalid question configuration.")
-            prefix = f"q_{q.id}_"
-            if any(not _valid_index(key[len(prefix):], count)
-                   for key in request.POST if key.startswith(prefix)):
-                raise ValueError("Invalid answer field.")
-            values = []
-            for index in range(count):
-                posted = request.POST.getlist(f"{prefix}{index}")
-                if len(posted) > 1:
-                    raise ValueError("Invalid answer field.")
-                value = posted[0].strip() if posted else ""
-                if q.kind == "cloze":
-                    if len(value) > 120 or "\n" in value or "\r" in value:
-                        raise ValueError("A blank answer is too long.")
-                elif value and not _valid_index(value, len(q.options)):
-                    raise ValueError("Invalid option.")
-                values.append(value)
-            if q.kind == "ordering" or (q.kind == "matching" and
-                                          interaction.get("scoring_rule") != "classification_2_of_4"):
-                chosen = [value for value in values if value]
-                if len(chosen) != len(set(chosen)):
-                    raise ValueError("Use each option only once.")
-            if sum(map(len, values)) > 5000:
-                raise ValueError("Answer is too long (maximum 5,000 characters).")
-            answers[str(q.id)] = values
+        if q.kind in EXAM_STRUCTURED_KINDS:
+            answers[str(q.id)] = read_structured_answer(request.POST, q, prefix=f"q_{q.id}", final=final)
             continue
         if is_trace_question(q):
             answers[str(q.id)] = read_trace_answer(request.POST, q.id)
@@ -378,9 +369,12 @@ def save(request):
             answers = _read_answers(request, _questions(attempt))
         except ValueError as exc:
             return HttpResponseBadRequest(str(exc))
-        attempt.answers = answers
-        attempt.save(update_fields=["answers"])
-    return JsonResponse({"saved": True})
+        if _stale_answers(request, attempt, answers):
+            return JsonResponse({"conflict": True}, status=412)
+        if answers != attempt.answers:
+            attempt.answers = answers
+            attempt.save(update_fields=["answers"])
+    return JsonResponse({"saved": True, "answer_version": _answer_version(attempt)})
 
 
 @login_required
@@ -420,10 +414,16 @@ def submit(request):
                 answers = _read_answers(request, _questions(attempt), final=True)
             except ValueError as exc:
                 return HttpResponseBadRequest(str(exc))
+            if _stale_answers(request, attempt, answers):
+                return JsonResponse({"conflict": True}, status=412)
             attempt.answers = answers
             attempt.status = Attempt.Status.PENDING
             attempt.submitted_at = timezone.now()
             attempt.save(update_fields=["answers", "status", "submitted_at"])
+        elif request.headers.get("Accept") == "application/json":
+            return JsonResponse({"error": "This attempt is closed."}, status=409)
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"submitted": True})
     if "attempt_id" in request.POST:
         return redirect("exam_result_history", attempt_id=attempt.pk)
     return redirect("exam_result")
@@ -450,6 +450,11 @@ def result(request, attempt_id=None):
         if attempt_id is not None:
             return redirect("exam_attempt", attempt_id=attempt.pk)
         return redirect("exam_session")
+    exam = invitation.exam
+    if exam.feedback_waits_for_release:
+        return render(request, "exams/result.html", {
+            "attempt": attempt, "exam": exam, "awaiting_release": True, "chapter": _assessment_chapter(invitation),
+        })
     appeals = {appeal.question_id: appeal for appeal in attempt.appeals.all()}
     pending_review_count = sum(appeal.status == GradeAppeal.Status.PENDING for appeal in appeals.values())
     items = []
@@ -461,7 +466,7 @@ def result(request, attempt_id=None):
                   else format_parts_answer(saved_answer, q) if is_parts_question(q) else saved_answer)
         answer_rows = []
         correct_rows = []
-        if q.kind in ("cloze", "matching", "multiselect", "ordering"):
+        if q.kind in EXAM_STRUCTURED_KINDS:
             values = answer if isinstance(answer, list) else []
             if q.kind == "cloze":
                 answer_key = grade.get("interaction_snapshot", q.interaction) if grade else q.interaction
@@ -473,13 +478,13 @@ def result(request, attempt_id=None):
                 keys = q.interaction.get("answers", [])
                 for index, left in enumerate(q.interaction.get("left", [])):
                     choice = values[index] if index < len(values) else ""
-                    chosen = q.options[int(choice)] if isinstance(choice, str) and _valid_index(choice, len(q.options)) else ""
+                    chosen = q.options[int(choice)] if isinstance(choice, str) and valid_option_index(choice, len(q.options)) else ""
                     answer_rows.append((left, chosen))
                     correct = keys[index] if index < len(keys) else None
                     correct_rows.append((left, q.options[correct] if type(correct) is int and 0 <= correct < len(q.options) else ""))
             elif q.kind == "multiselect":
                 selected = [q.options[int(value)] for value in values
-                            if isinstance(value, str) and _valid_index(value, len(q.options))]
+                            if isinstance(value, str) and valid_option_index(value, len(q.options))]
                 answer_rows.append(("Selected options", ", ".join(selected)))
                 correct = [q.options[index] for index in q.interaction.get("answers", [])
                            if type(index) is int and 0 <= index < len(q.options)]
@@ -488,7 +493,7 @@ def result(request, attempt_id=None):
                 keys = q.interaction.get("answers", [])
                 for index in range(len(q.options)):
                     choice = values[index] if index < len(values) else ""
-                    chosen = q.options[int(choice)] if isinstance(choice, str) and _valid_index(choice, len(q.options)) else ""
+                    chosen = q.options[int(choice)] if isinstance(choice, str) and valid_option_index(choice, len(q.options)) else ""
                     answer_rows.append((f"Position {index + 1}", chosen))
                     correct = keys[index] if index < len(keys) else None
                     correct_rows.append((f"Position {index + 1}", q.options[correct] if type(correct) is int and 0 <= correct < len(q.options) else ""))
@@ -526,6 +531,7 @@ def result(request, attempt_id=None):
         "attempt": attempt,
         "items": items,
         "exam": exam,
+        "chapter": _assessment_chapter(invitation),
         "show_marking_details": show_marking_details,
         "show_grading_feedback": show_grading_feedback,
         "visibility_count": attempt.visibility_events.count(),
@@ -542,6 +548,8 @@ def appeal(request, attempt_id, question_id):
     with transaction.atomic():
         attempt = get_object_or_404(Attempt.objects.select_for_update(), pk=attempt_id,
                                     invitation__student__user=request.user, status=Attempt.Status.DONE)
+        if attempt.invitation.exam.feedback_waits_for_release:
+            raise PermissionDenied
         question = get_object_or_404(Question, pk=question_id)
         if question_id not in attempt.question_ids or str(question_id) not in attempt.grades:
             raise Http404

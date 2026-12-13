@@ -1,0 +1,278 @@
+/* Shared frame and actions for the six reviewed interactive figures. */
+.unit-page .chapter-lab {
+  container-type: inline-size;
+  margin: 26px 0;
+  color: var(--ink);
+  border-radius: 16px;
+  font-size: 1rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 10px #20365c06;
+}
+.chapter-lab[hidden], .lesson-diagram[hidden] { display: none; }
+.chapter-lab [data-chapter-controls] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.lab-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+.unit-page .lab-header h3 { margin: 0; font-size: 1.34rem; grid-column: 1; }
+.lab-tag, .lab-tools, .lab-tools :is(button,a), .lab-caption, .lab-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.lab-tag {
+  color: var(--accent);
+  font-size: .85rem;
+  font-weight: 660;
+}
+.lab-tag svg { width: 18px; height: 18px; }
+.lab-tools { grid-area: 1/2/3; gap: 4px; }
+.lab-tools button, .lab-tools a.lab-diagram {
+  cursor: pointer;
+  background: white;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--muted);
+  text-decoration: none;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 610;
+}
+.lab-tools :is(a.lab-diagram,button):hover { color: var(--accent); background: var(--tint); }
+.lab-tools button { border-color: var(--line); }
+.lab-caption {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: .9rem;
+  gap: 4px;
+}
+.lab-caption span { font-size: .835rem; color: var(--muted); }
+.lab-summary {
+  align-items: flex-start;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  gap: 9px;
+}
+.lab-summary .unit-icon { color: var(--accent); margin-top: 2px; width: 18px; height: 18px; }
+.unit-page .lab-summary [data-chapter-status] {
+  color: var(--body);
+  font-size: .92rem;
+  margin: 0;
+}
+.chapter-lab .simulation-buttons { gap: 10px; }
+.chapter-lab .simulation-buttons button, .chapter-lab select {
+  font-size: .93rem;
+  font-weight: 610;
+  color: var(--ink);
+  border: 1px solid #cdd7e5;
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 8px 16px;
+}
+.chapter-lab select { cursor: pointer; padding-inline: 10px; max-width: 100%; }
+.chapter-lab .simulation-buttons button:not(:disabled):hover,
+.chapter-lab .simulation-buttons button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--mid);
+}
+.chapter-lab .simulation-buttons button.simulation-primary:enabled {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.chapter-lab .simulation-buttons button.simulation-primary:enabled:hover { background: #1746a6; }
+.chapter-lab .simulation-buttons button:disabled {
+  border-color: var(--line);
+  color: #58687d;
+  background: #f2f5f8;
+}
+
+/* Each RAM cell is one GiB. Colour is paired with an icon and a numeric legend. */
+.lab-memory, .lab-disk, .lab-library {
+  padding: 18px;
+  border-radius: 12px;
+  background: #f6f8fc;
+  border: 1px solid #e5ebf4;
+}
+.chapter-lab :is([data-owner="OS"], [data-block="A"]) { --block: #3264cf; }
+.chapter-lab :is([data-owner="Browser"], [data-block="B"]) { --block: #087e74; }
+.chapter-lab :is([data-owner="Editor"], [data-block="C"]) { --block: #7952bf; }
+.chapter-lab :is([data-owner="Free"], [data-block="free"]) { --block: #fff; }
+.chapter-lab [data-ram] {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0,1fr));
+  gap: 5px;
+  margin: 14px 0 16px;
+}
+.chapter-lab [data-ram] > span, .chapter-lab [data-block-grid] strong {
+  display: grid;
+  place-items: center;
+  height: clamp(44px, 10cqi, 67px);
+  background: var(--block);
+  color: white;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+.chapter-lab [data-ram] .unit-icon { width: min(68%, 26px); height: auto; }
+.chapter-lab [data-ram] [data-owner="Free"], .chapter-lab [data-block-grid] [data-block="free"] {
+  border: 1.5px dashed #acbbce;
+  color: var(--muted);
+  font-size: .77rem;
+  font-weight: 500;
+}
+.chapter-lab [data-allocation-list] {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+}
+.chapter-lab [data-allocation-list] > div, .chapter-lab [data-disk-key] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  line-height: 1.4;
+  font-size: .875rem;
+  gap: 3px 8px;
+}
+.chapter-lab [data-allocation-list] dt, [data-disk-key] span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--body);
+}
+.chapter-lab [data-allocation-list] dt::before, [data-disk-key] span::before {
+  content: "";
+  display: block;
+  width: 9px;
+  height: 9px;
+  background: var(--block);
+  border-radius: 3px;
+}
+.chapter-lab [data-allocation-list] [data-owner="Free"] dt::before { border: 1px solid #acbbce; }
+.chapter-lab [data-allocation-list] dd { margin: 0; font-weight: 680; }
+.chapter-lab [data-allocation-list] .released :is(dt,dd) { color: var(--muted); }
+.chapter-lab [data-allocation-list] .released dt::before { background: #c6cddc; }
+
+/* The HDD's numbered locations are fixed as the coloured file pieces move. */
+.chapter-lab [data-block-grid] {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0;
+}
+.chapter-lab [data-block-grid] small {
+  display: block;
+  text-align: center;
+  color: var(--muted);
+  font-size: .76rem;
+  margin-bottom: 4px;
+}
+.chapter-lab [data-block-grid] strong { position: relative; height: 50px; }
+.chapter-lab [data-disk-key] { gap: 18px; }
+
+/* In shared mode each connector ends on the same library. */
+.lab-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  width: min(100%, 416px);
+  background: #eff3f9;
+  border-radius: 12px;
+}
+.lab-switch button {
+  border-radius: 9px;
+  cursor: pointer;
+  font: inherit;
+  font-size: .91rem;
+  font-weight: 630;
+  color: var(--muted);
+  min-height: 44px;
+  padding: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.lab-switch button[aria-pressed="true"] {
+  color: var(--accent);
+  background: white;
+  border-color: var(--line);
+  box-shadow: 0 1px 4px #17396912;
+}
+.lab-library :is([data-apps], [data-copies]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.lab-library :is([data-apps], [data-copies]) > div {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 12px 5px;
+  background: white;
+  color: #244fa9;
+  border: 1px solid #b2cafa;
+  border-radius: 9px;
+  line-height: 1.45;
+}
+.lab-library :is([data-apps], [data-copies]) span { font-size: .86rem; }
+.lab-library [data-apps] > div::after {
+  content: "";
+  position: absolute;
+  height: 22px;
+  width: 2px;
+  top: 100%;
+  background: #9badd0;
+}
+.lab-library [data-copies] { margin: 20px 0 16px; }
+.lab-library [data-copies] > div { background: #eee9ff; color: #60409f; border-color: #cdbaf8; }
+.lab-library[data-mode="shared"] [data-copies] > div { grid-column: 1/-1; background: #dcf5ee; color: #116655; border-color: #95d7c6; }
+.lab-library[data-mode="shared"] [data-storage-saving] { color: #09735e; font-weight: 670; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .chapter-lab [data-ram] > span { transition: background-color .28s, border-color .28s; }
+  .lab-library [data-copies] > div { animation: lab-connect .24s ease-out; }
+  @keyframes lab-connect { from { opacity: .55; transform: translateY(-4px); } }
+}
+
+@container (max-width: 635px) {
+  .chapter-lab [data-block-grid] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .chapter-lab [data-allocation-list] { grid-template-columns: 1fr 1fr; }
+  .chapter-lab [data-allocation-list] > div { justify-content: space-between; gap: 3px; }
+}
+@container (max-width: 475px) {
+  .chapter-lab [data-chapter-controls] { gap: 14px; }
+  .lab-header { gap: 8px; }
+  .unit-page .lab-header h3 { grid-column: 1/-1; font-size: 1.17rem; }
+  .lab-tools { grid-area: 1/2; gap: 2px; }
+  .lab-tools button, .lab-tools a.lab-diagram { padding: 0 6px; font-size: .8rem; gap: 5px; }
+  .lab-tag { font-size: .8rem; gap: 5px; }
+  .lab-memory, .lab-disk, .lab-library { padding: 12px; }
+  .chapter-lab [data-ram] { gap: 3px; }
+  .chapter-lab [data-ram] > span { border-radius: 5px; }
+  .chapter-lab [data-block-grid] { gap: 6px 4px; }
+  .chapter-lab [data-block-grid] strong { height: 40px; font-size: .94rem; }
+  .chapter-lab [data-block-grid] [data-block="free"] { font-size: .74rem; }
+  .chapter-lab .simulation-buttons button { flex: 1 1 auto; padding: 8px 12px; }
+  .lab-switch button { font-size: .825rem; }
+  .lab-library :is([data-apps], [data-copies]) { gap: 7px; font-size: .88rem; }
+  .lab-library :is([data-apps], [data-copies]) span { font-size: .8rem; }
+  .lab-caption, .lab-caption span, .lab-summary [data-chapter-status] { font-size: .83rem; }
+  .chapter-lab [data-allocation-list] > div { font-size: .81rem; }
+}
+@container (max-width: 290px) {
+  .lab-tools a.lab-diagram .unit-icon, .lab-tag .unit-icon { display: none; }
+  .lab-caption { font-size: .79rem; }
+  .chapter-lab [data-allocation-list] > div { flex-direction: column; align-items: flex-start; }
+  .chapter-lab [data-block-grid] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lab-library :is([data-apps], [data-copies]) { font-size: .8rem; }
+}

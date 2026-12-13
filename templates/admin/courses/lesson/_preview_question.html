@@ -1,0 +1,25 @@
+<section class="practice-question"{% if unit_design %} id="question-{{ question.pk }}" tabindex="-1"{% endif %}>
+  <div class="practice-heading">
+    {% if unit_design %}
+      <a href="#unit-progress" class="unit-question-return" title="Back to question list">
+        {% include "courses/unit/icon.html" with name="grid" %}<strong>Question {{ question.position }}</strong>
+      </a>
+    {% else %}<strong>Question {{ question.position }}</strong>{% endif %}
+    <span>{{ question.get_kind_display }} · {{ question.points }} point{{ question.points|pluralize }}</span>
+  </div>
+  {% if question.metadata.portable_question %}
+    {% if not question.is_structured %}
+      <div class="practice-prompt" id="prompt-{{ question.pk }}">{{ question.prompt|linebreaks }}</div>
+    {% endif %}
+    <div class="practice-answer-form" data-question-form-scope>
+      {% include "courses/_question_inputs.html" with preview_inputs=True %}
+    </div>
+  {% elif question.is_structured %}
+    {% include "questions/_lesson_widget.html" %}
+  {% else %}
+    <div class="practice-prompt">{{ question.prompt|linebreaks }}</div>
+    {% if question.kind == 'mcq' %}
+      <ol>{% for option in question.options %}<li>{{ option }}</li>{% endfor %}</ol>
+    {% endif %}
+  {% endif %}
+</section>

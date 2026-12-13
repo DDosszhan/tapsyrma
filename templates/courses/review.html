@@ -1,0 +1,59 @@
+{% extends "courses/base.html" %}
+{% load course_assets %}
+{% block title %}Review{% endblock %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% course_asset 'courses/review.css' %}">{% endblock %}
+
+{% block content %}
+<div class="review-page">
+  <header class="portal-card review-header">
+    <div>
+      <h1 class="portal-title">Review</h1>
+      <p>Practise topics where earlier answers lost marks. Review dates adjust as you practise.</p>
+    </div>
+    <a class="review-secondary" href="{% url 'course_simulations' %}">Explore simulations <span aria-hidden="true">→</span></a>
+  </header>
+
+  {% for message in messages %}
+    <p class="course-message" role="status">{{ message }}</p>
+  {% endfor %}
+
+  {% if recommendations %}
+    <ul class="review-list" aria-label="Review recommendations">
+      {% for recommendation in recommendations %}
+        <li class="portal-card review-item">
+          <div>
+            {% if recommendation.course_title %}<p class="portal-meta review-course">{{ recommendation.course_title }}</p>{% endif %}
+            <h2>{{ recommendation.label }}</h2>
+            {% if recommendation.topics %}
+              <p class="review-topics" id="review-topics-{{ forloop.counter }}">{{ recommendation.topics|join:" · " }}</p>
+            {% endif %}
+            <p>{{ recommendation.reason }}</p>
+            {% if recommendation.due and recommendation.start_url %}
+              <p class="review-item-date">Ready to review</p>
+            {% elif recommendation.due_at and not recommendation.due %}
+              <p class="review-item-date">
+                Review from <time datetime="{{ recommendation.due_at|date:'c' }}">{{ recommendation.due_at|date:"D, j M, H:i" }}</time>
+              </p>
+            {% endif %}
+          </div>
+          <div class="review-item-actions">
+            {% if recommendation.start_url and recommendation.due %}
+              <a class="portal-button" href="{{ recommendation.start_url }}" aria-label="Start review for {{ recommendation.label }}"
+                 {% if recommendation.topics %}aria-describedby="review-topics-{{ forloop.counter }}"{% endif %}>Start review</a>
+            {% endif %}
+            {% if recommendation.lesson_url %}
+              <a class="review-secondary" href="{{ recommendation.lesson_url }}" aria-label="Revisit lesson for {{ recommendation.label }}">Revisit lesson</a>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <section class="portal-card review-empty" aria-labelledby="review-empty-title">
+      <h2 id="review-empty-title">No topics to review yet</h2>
+      <p>Recommendations appear here after a graded lesson answer shows room for more practice.</p>
+      <a class="review-secondary" href="{% url 'course_list' %}">Open my courses <span aria-hidden="true">→</span></a>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

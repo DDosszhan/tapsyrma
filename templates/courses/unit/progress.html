@@ -1,0 +1,23 @@
+{% load unit_progress %}
+{% if unit_design and questions %}
+  {% question_overview questions preview=preview as progress %}
+  <nav id="unit-progress" class="unit-progress" data-unit-progress aria-label="Question navigation">
+    <div class="unit-progress-count">
+      {% if preview %}
+        <strong>Question map · Preview</strong>
+      {% else %}
+        <strong>{{ progress.answered }} of {{ questions|length }} answered</strong>
+        <progress aria-label="Questions answered" value="{{ progress.answered }}" max="{{ questions|length }}"></progress>
+      {% endif %}
+    </div>
+    <div class="unit-question-links">
+      {% for link in progress.links %}
+        <a href="#question-{{ link.id }}" class="unit-question-link" data-state="{{ link.state }}"
+           aria-label="Question {{ link.number }} · {{ link.label }}" title="Question {{ link.number }} · {{ link.label }}">{{ link.number }}</a>
+      {% endfor %}
+    </div>
+    {% if progress.held %}
+      <p>Submit each answer separately. Your first answer counts towards mastery. Feedback and retries unlock after you submit all {{ questions|length }} answers.</p>
+    {% endif %}
+  </nav>
+{% endif %}

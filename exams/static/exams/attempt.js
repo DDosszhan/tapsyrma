@@ -1,3 +1,25 @@
+import {clearDuplicateMatches, updateChoiceLimits} from '../questions/widgets.js';
+import {syncExamAnswers} from './answer-sync.js?v=1';
+
+function enableMobileAnswerSizing(form) {
+  // Browsers without intrinsic textarea sizing need the height refreshed on
+  // resume and rotation as well as during input.
+  if (CSS.supports('field-sizing', 'content')) return;
+  const narrow = matchMedia('(max-width: 840px)');
+  function resize(field) {
+    field.style.removeProperty('height');
+    if (!narrow.matches || !field.clientWidth) return;
+    field.style.height = 'auto';
+    field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+  }
+  const resizeAll = () => form.querySelectorAll('textarea').forEach(resize);
+  form.addEventListener('input', event => {
+    if (event.target.matches('textarea')) resize(event.target);
+  });
+  window.addEventListener('resize', resizeAll);
+  requestAnimationFrame(resizeAll);
+}
+
 async function showExamBattery(indicator) {
   if (!indicator || typeof navigator.getBattery !== 'function') return;
 
@@ -37,21 +59,18 @@ export function initExamAttempt(shell, fullscreen = null) {
   const status = content.querySelector('#save-status');
   const warning = content.querySelector('#visibility-warning');
   const mapLinks = content.querySelectorAll('.question-grid a');
+  const answerProgress = content.querySelector('[data-answer-progress]');
   const submitOpen = form.querySelector('[data-submit-open]');
   const submitConfirmation = form.querySelector('[data-submit-confirmation]');
   const submitCancel = form.querySelector('[data-submit-cancel]');
   const submitConfirm = form.querySelector('[data-submit-confirm]');
-  let saveTimer;
+  const missingBox = form.querySelector('[data-submit-missing]');
+  const firstMissing = form.querySelector('[data-first-missing]');
   let leavingExam = false;
-
-  function updateChoiceLimits() {
-    for (const question of form.querySelectorAll('[data-max-choices]')) {
-      const boxes = [...question.querySelectorAll('input[type=checkbox]')];
-      const limit = Number(question.dataset.maxChoices);
-      const full = boxes.filter(box => box.checked).length >= limit;
-      boxes.forEach(box => { box.disabled = full && !box.checked; });
-    }
-  }
+  const sync = preview ? null : syncExamAnswers(form, status, () => {
+    leavingExam = true;
+    location.replace(form.dataset.resultUrl);
+  });
 
   function hasAnswer(question) {
     if (question.dataset.openPartsAnswer) {
@@ -82,36 +101,34 @@ export function initExamAttempt(shell, fullscreen = null) {
       if (filled) answered++;
     }
     content.querySelector('#answered-count').textContent = answered;
+    if (answerProgress) answerProgress.value = answered;
+    if (missingBox && !submitConfirmation.hidden) updateMissing();
+  }
+
+  function updateMissing() {
+    const missing = [...mapLinks].filter(link => !link.classList.contains('answered'));
+    const list = missingBox.querySelector('p');
+    missingBox.hidden = missing.length === 0;
+    if (!missing.length) {
+      list.textContent = '';
+      return;
+    }
+    const numbers = missing.map(link => link.textContent.trim());
+    const label = numbers.length === 1 ? 'unanswered question' : 'unanswered questions';
+    list.textContent = `${numbers.length} ${label} · ${numbers.join(', ')}`;
+    firstMissing.href = missing[0].getAttribute('href');
+    firstMissing.textContent = `Go to question ${numbers[0]} →`;
   }
 
   function scheduleSave(event) {
-    if (event.target.matches('select.matching-select') && event.target.value &&
-        !event.target.closest('[data-repeatable-matching]')) {
-      event.target.closest('.question').querySelectorAll('select.matching-select').forEach(other => {
-        if (other !== event.target && other.value === event.target.value) other.value = '';
-      });
-    }
-    updateChoiceLimits();
+    clearDuplicateMatches(event.target);
+    updateChoiceLimits(form);
     updateMap();
-    if (preview) return;
-    clearTimeout(saveTimer);
-    status.textContent = 'Saving…';
-    saveTimer = setTimeout(async () => {
-      try {
-        const response = await fetch(form.dataset.saveUrl, {method: 'POST', body: new FormData(form)});
-        if (response.status === 409) {
-          leavingExam = true;
-          location.replace(form.dataset.resultUrl);
-          return;
-        }
-        status.textContent = response.ok ? 'Answers saved.' : 'Could not save. Submitting will send your current answers.';
-      } catch {
-        status.textContent = 'Connection lost. Submitting will send your current answers.';
-      }
-    }, 700);
+    sync?.change();
   }
 
-  updateChoiceLimits();
+  enableMobileAnswerSizing(form);
+  updateChoiceLimits(form);
   updateMap();
   form.addEventListener('input', scheduleSave);
   form.addEventListener('change', scheduleSave);
@@ -120,35 +137,36 @@ export function initExamAttempt(shell, fullscreen = null) {
     submitOpen.hidden = false;
     submitOpen.focus();
   });
+  firstMissing?.addEventListener('click', () => {
+    submitConfirmation.hidden = true;
+    submitOpen.hidden = false;
+  });
   form.addEventListener('submit', event => {
-    if (preview || (fullscreen && !fullscreen.isActive())) {
-      event.preventDefault();
-      return;
-    }
+    event.preventDefault();
+    if (preview || (fullscreen && !fullscreen.isActive())) return;
     const incomplete = [...form.querySelectorAll('[data-exact-choices]')].find(question => {
       const selected = question.querySelectorAll('input[type=checkbox]:checked').length;
       return selected > 0 && selected < Number(question.dataset.exactChoices);
     });
     if (incomplete) {
-      event.preventDefault();
       const number = incomplete.querySelector('h2').textContent;
       status.textContent = `${number}: select exactly ${incomplete.dataset.exactChoices} options or clear the answer.`;
-      incomplete.scrollIntoView({behavior: 'smooth', block: 'center'});
+      const reduced = answerProgress && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      incomplete.scrollIntoView({behavior: reduced ? 'instant' : 'smooth', block: 'center'});
       return;
     }
     if (!submitConfirmation) {
-      event.preventDefault();
-      status.textContent = 'Reload this page to submit the exam. Saved answers will be restored.';
+      status.textContent = 'Keep this page open and ask your teacher for help.';
       return;
     }
     if (submitConfirmation.hidden || event.submitter !== submitConfirm) {
-      event.preventDefault();
       submitOpen.hidden = true;
       submitConfirmation.hidden = false;
+      updateMissing();
       submitCancel.focus();
       return;
     }
-    leavingExam = true;
+    sync.submit();
   });
 
   function trackExamFocus() {
@@ -274,7 +292,7 @@ export function initExamAttempt(shell, fullscreen = null) {
     });
   }
   const countdown = content.querySelector('#countdown');
-  if (countdown) {
+  if (countdown && sync) {
     const deadline = Date.now() + Number(countdown.dataset.remaining) * 1000;
     const pad = value => String(value).padStart(2, '0');
     function tick() {
@@ -284,13 +302,12 @@ export function initExamAttempt(shell, fullscreen = null) {
       const seconds = left % 60;
       countdown.textContent = (hours ? `${pad(hours)}:` : '') + `${pad(minutes)}:${pad(seconds)}`;
       if (left === 0) {
-        leavingExam = true;
-        status.textContent = 'Time is up. Saved answers have been submitted.';
-        location.replace(form.dataset.resultUrl);
+        clearInterval(interval);
+        sync.expire();
       }
     }
+    const interval = setInterval(tick, 1000);
     tick();
-    setInterval(tick, 1000);
   }
   showExamBattery(content.querySelector('[data-exam-battery]'));
 }

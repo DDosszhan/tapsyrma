@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.2-u10",
+  "title": "How Java Runs",
+  "position": 10,
+  "type": "theory",
+  "topic_id": "9618-5.2",
+  "estimated_minutes": 5,
+  "objective_ids": [
+    "9618-5.2-03"
+  ],
+  "prerequisites": [
+    "9618-5.2-u09"
+  ],
+  "content_file": "content.json"
+}

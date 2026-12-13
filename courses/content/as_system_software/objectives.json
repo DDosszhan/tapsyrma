@@ -1,0 +1,42 @@
+[
+  {
+    "id": "9618-5.1-01",
+    "text": "Explain why a computer system requires an operating system.",
+    "topic_id": "9618-5.1"
+  },
+  {
+    "id": "9618-5.1-02",
+    "text": "Explain the operating system's memory, file, security, hardware and process management tasks.",
+    "topic_id": "9618-5.1"
+  },
+  {
+    "id": "9618-5.1-03",
+    "text": "Explain the need for typical utility software supplied with an operating system.",
+    "topic_id": "9618-5.1"
+  },
+  {
+    "id": "9618-5.1-04",
+    "text": "Explain the use and developer benefits of program libraries, including DLL files.",
+    "topic_id": "9618-5.1"
+  },
+  {
+    "id": "9618-5.2-01",
+    "text": "Explain the roles of an assembler, compiler and interpreter.",
+    "topic_id": "9618-5.2"
+  },
+  {
+    "id": "9618-5.2-02",
+    "text": "Compare the benefits and drawbacks of compilers and interpreters and justify their use.",
+    "topic_id": "9618-5.2"
+  },
+  {
+    "id": "9618-5.2-03",
+    "text": "Describe partial compilation and interpretation of a high-level language such as Java.",
+    "topic_id": "9618-5.2"
+  },
+  {
+    "id": "9618-5.2-04",
+    "text": "Describe typical IDE features for coding, initial error detection, presentation and debugging.",
+    "topic_id": "9618-5.2"
+  }
+]

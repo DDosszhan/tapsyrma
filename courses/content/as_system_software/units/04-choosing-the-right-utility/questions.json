@@ -1,0 +1,176 @@
+[
+  {
+    "question_id": "9618-5.1-u04-q01",
+    "position": 1,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "Which utility is most directly used to prepare a new storage medium with a file system?",
+    "option_a": "Backup software",
+    "option_b": "Disk formatter",
+    "option_c": "Defragmenter",
+    "option_d": "Virus checker",
+    "correct_option": 2,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u04-q02",
+    "position": 2,
+    "active": true,
+    "kind": "short",
+    "points": 1,
+    "prompt": "Name the utility used to create a separate recoverable copy of files.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "backup software\nback-up software",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "state",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u04-q03",
+    "position": 3,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A student must send a very large file over a slow connection. Name a useful utility and explain why it helps.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "File compression can reduce the number of bytes to send, which may shorten the transfer.",
+    "grading_criterion": "1: Identifies file compression\n1: Explains that fewer bytes need to be transmitted",
+    "student_guidance": "Select a utility for reducing transfer size.\nExplain what changes about the amount of data sent.",
+    "objective_ids": [
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u04-q04",
+    "position": 4,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A magnetic hard disk stores parts of one file in many separated locations. Name a suitable utility and explain its action.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Defragmentation software reorganises the file blocks into more contiguous runs on the HDD.",
+    "grading_criterion": "1: Identifies defragmentation software\n1: Explains that separated blocks are rearranged into contiguous runs",
+    "student_guidance": "Name the utility suited to separated file blocks.\nDescribe the resulting arrangement on the HDD.",
+    "objective_ids": [
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u04-q05",
+    "position": 5,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A laptop reports corrupted sectors and some files cannot be opened. Which utility should be tried, and why is a backup still important?",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Disk analysis and repair software can detect storage errors and attempt repairs. A separate backup is still needed because repair may fail and cannot guarantee recovery of damaged data.",
+    "grading_criterion": "1: Identifies disk analysis or disk repair software\n1: Explains that it detects or attempts to repair disk errors\n1: Explains that a separate backup is needed if repair fails or data is lost",
+    "student_guidance": "Choose a utility for checking storage faults.\nExplain what that utility attempts to do.\nConsider the limit of repair and a separate recovery copy.",
+    "objective_ids": [
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u04-q06",
+    "position": 6,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A school computer may contain malware. Explain the role and one limitation of a virus checker, and name one other utility that supports recovery after data loss.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "A virus checker scans for and quarantines or removes known malware. It may miss new or unrecognised threats. Backup software can restore copies after data loss.",
+    "grading_criterion": "1: Explains detection or removal/quarantine of malware\n1: States a limitation such as unknown threats not being detected\n1: Identifies backup software for recovery",
+    "student_guidance": "Explain what the protection utility searches for.\nConsider a threat it may fail to recognise.\nName a utility that supports recovery of lost data.",
+    "objective_ids": [
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  }
+]

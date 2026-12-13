@@ -4,23 +4,31 @@ import os
 from types import SimpleNamespace
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
 from exams.ai import ManualReviewRequired, grade_open, structured_response
 
-from .models import LessonAnswer, LessonProgress, LessonQuestion
-from .short_answers import matches_short_answer
+from .models import Lesson, LessonAnswer, LessonProgress, LessonQuestion
+from .practice import grade_objective_answer
 
 
+@transaction.atomic
 def sync_lesson_completion(student_id, lesson_id):
+    # Recalculate in order when two answers to the same unit are graded together.
+    progress, _ = LessonProgress.objects.select_for_update().get_or_create(student_id=student_id, lesson_id=lesson_id)
     questions = list(LessonQuestion.objects.filter(lesson_id=lesson_id, active=True).values_list("id", "revision"))
     correct = set(LessonAnswer.objects.filter(
         student_id=student_id, question__lesson_id=lesson_id, question__active=True,
         question_revision=F("question__revision"), status=LessonAnswer.Status.CORRECT,
     ).values_list("question_id", "question_revision"))
-    progress, _ = LessonProgress.objects.get_or_create(student_id=student_id, lesson_id=lesson_id)
-    complete = bool(questions) and set(questions) <= correct
+    lesson_type = Lesson.objects.filter(pk=lesson_id).values_list("lesson_type", flat=True).first()
+    if lesson_type == Lesson.Type.THEORY:
+        # Reading completion requires an explicit action, including when quick checks are correct.
+        complete = progress.completed_at is not None and set(questions) <= correct
+    else:
+        complete = bool(questions) and set(questions) <= correct
     if complete and progress.completed_at is None:
         progress.completed_at = timezone.now()
         progress.save(update_fields=["completed_at"])
@@ -41,18 +49,29 @@ def check_answer(answer):
     if answer.question_revision != question.revision or not question.active:
         answer.status = LessonAnswer.Status.REVIEW
         answer.review_reason = "The question changed after the answer was submitted."
-    elif question.kind == LessonQuestion.Kind.MCQ:
-        answer.score = question.points if answer.answer == str(question.correct_option) else 0
-        answer.status = LessonAnswer.Status.CORRECT if answer.score == question.points else LessonAnswer.Status.INCORRECT
-    elif question.kind == LessonQuestion.Kind.SHORT:
-        matches = matches_short_answer(answer.answer, question.accepted_answers, question.prompt)
-        answer.score = question.points if matches else 0
-        answer.status = LessonAnswer.Status.CORRECT if answer.score == question.points else LessonAnswer.Status.INCORRECT
-    else:
-        rubric = question.marking_rows()
-        exam_question = SimpleNamespace(stem=question.prompt, rubric=rubric, model_answer=question.model_answer,
-                                        points=question.points, image=None, requires_image=False)
+    elif question.kind != LessonQuestion.Kind.OPEN:
         try:
+            grade = grade_objective_answer(question, answer.answer)
+        except (KeyError, TypeError, ValueError):
+            answer.status = LessonAnswer.Status.REVIEW
+            answer.review_reason = "The answer or key needs review."
+        else:
+            answer.score = grade["score"]
+            answer.criteria_scores = grade["criteria"]
+            answer.status = (LessonAnswer.Status.CORRECT if answer.score == question.points
+                             else LessonAnswer.Status.INCORRECT)
+            if question.is_structured and answer.status == LessonAnswer.Status.INCORRECT:
+                answer.explanation = grade["explanation"]
+                answer.explanation_status = LessonAnswer.ExplanationStatus.READY
+    else:
+        try:
+            try:
+                rubric = question.marking_rows()
+            except ValidationError as exc:
+                raise ManualReviewRequired("The lesson's marking configuration requires teacher review.") from exc
+            exam_question = SimpleNamespace(stem=question.prompt, rubric=rubric, model_answer=question.model_answer,
+                                            points=question.points, image=None, requires_image=False,
+                                            interaction=question.interaction)
             grade = grade_open(exam_question, answer.answer)
             if grade.get("review_pending"):
                 raise ManualReviewRequired(grade.get("review_reason") or "AI flagged an ambiguous answer.")
@@ -91,9 +110,15 @@ def explain_answer(answer):
                                       explanation_status=answer.explanation_status,
                                       explanation_started_at=answer.explanation_started_at)
     question = answer.question
-    if (answer.status != LessonAnswer.Status.INCORRECT or answer.question_revision != question.revision
+    if (question.is_structured or answer.status != LessonAnswer.Status.INCORRECT or answer.question_revision != question.revision
             or not question.active or answer.reviewed_by_teacher):
         job.update(explanation_status=LessonAnswer.ExplanationStatus.NONE)
+        return
+    if question.has_portable_marking:
+        job.exclude(review_reason=LessonAnswer.TEACHER_REVIEWED).update(
+            explanation="Compare each claim with the question and add a specific explanation where needed.",
+            explanation_status=LessonAnswer.ExplanationStatus.READY,
+        )
         return
     if question.kind == LessonQuestion.Kind.MCQ:
         correct_answer = question.options[question.correct_option - 1]

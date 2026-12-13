@@ -1,0 +1,50 @@
+{% extends "courses/base.html" %}
+{% block title %}{{ section.title }} · Chapter map{% endblock %}
+{% block content %}
+<div class="course-breadcrumb">
+  {% if preview %}<a href="{% url 'admin:courses_section_change' section.pk %}">Back to administration</a>
+  {% else %}<a href="{% url 'course_detail' course.pk %}" title="{{ course.title }}">{{ course.subject }}</a>{% endif %}
+  {% include "courses/unit/icon.html" with name="chevron" %} Chapter {{ section.position }}
+</div>
+{% for message in messages %}<p class="course-message">{{ message }}</p>{% endfor %}
+<section class="chapter-map">
+  <header class="map-header">
+    <div>
+      <span class="map-label">{% include "courses/unit/icon.html" with name="grid" %} Chapter map{% if preview %} · Preview · {{ publication_status }}{% endif %}</span>
+      <h1>{{ section.title }}</h1>
+      {% if not preview %}
+        <div class="map-progress">
+          <progress value="{{ completed_count }}" max="{{ lesson_total }}" aria-label="Lessons completed"></progress>
+          {{ completed_count }} of {{ lesson_total }} lessons completed
+        </div>
+      {% endif %}
+    </div>
+    {% if not preview %}
+      {% if completed_count == lesson_total %}
+        {% if assessment %}<a class="map-continue" href="{{ exam_entry.url }}">Assessment {% include "courses/unit/icon.html" with name="chevron" %}<small>{{ exam_entry.label }} · {{ assessment.duration_minutes }} min</small></a>
+        {% else %}<a class="map-continue" href="{% url 'course_review' %}">Review {% include "courses/unit/icon.html" with name="chevron" %}<small>Revisit your topics</small></a>{% endif %}
+      {% else %}
+      {% with target=resume_lesson|default:lessons.0 %}
+        <a class="map-continue" data-continue-unit="{{ target.position }}" href="{{ target.unit_url }}{{ target.resume_anchor }}">
+          {% if target.resume_anchor == '#unit-result' %}Check progress{% elif resume_lesson %}Continue learning{% else %}Start learning{% endif %} {% include "courses/unit/icon.html" with name="chevron" %}
+          <small>Unit {{ target.position|stringformat:"02d" }} · {{ target.title }}</small>
+        </a>
+      {% endwith %}
+      {% endif %}
+    {% endif %}
+  </header>
+  {% include "courses/unit/rows.html" %}
+  {% if preview and assessment %}
+    <div class="map-settings">
+      {% if duration_form %}
+        <form method="post" action="{% url 'admin:courses_section_assessment_duration' section.pk %}">
+          {% csrf_token %}
+          {{ duration_form.duration_minutes.label_tag }} {{ duration_form.duration_minutes }}
+          <button type="submit">Save duration</button>
+        </form>
+      {% endif %}
+      {% if exam_admin %}<a href="{% url 'admin:exams_exam_change' assessment.pk %}">Assessment settings</a>{% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,236 @@
+[
+  {
+    "question_id": "9618-5.1-u07-q01",
+    "position": 1,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "Which OS task decides which process receives CPU time?",
+    "option_a": "File compression",
+    "option_b": "Process management",
+    "option_c": "Disk formatting",
+    "option_d": "Dynamic linking",
+    "correct_option": 2,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u07-q02",
+    "position": 2,
+    "active": true,
+    "kind": "short",
+    "points": 1,
+    "prompt": "Name the utility that rearranges fragments on a magnetic hard disk.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "defragmentation software\ndefragmenter",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "state",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u07-q03",
+    "position": 3,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A program opens a document by filename. Explain one way the OS supports this action.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The OS file management service locates the named file in storage and supplies its data to the program.",
+    "grading_criterion": "1: Identifies file management or locating a named file\n1: Explains retrieval or delivery of file data to the program",
+    "student_guidance": "Name the OS service concerned with named data.\nDescribe how the application receives the requested data.",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u07-q04",
+    "position": 4,
+    "active": true,
+    "kind": "open",
+    "points": 2,
+    "prompt": "A utility compresses a folder before it is uploaded. Explain what changes and what remains necessary for recovery after deletion.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Compression reduces the folder's data size. A separate backup copy is still required to restore deleted files.",
+    "grading_criterion": "1: Explains reduction in bytes or storage/transfer size\n1: States that a separate backup is needed for recovery",
+    "student_guidance": "Describe what the first utility changes about the folder.\nConsider what is needed to restore deleted work.",
+    "objective_ids": [
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u07-q05",
+    "position": 5,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A class uses shared PCs with separate accounts. Explain three OS actions that protect and organise their work.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The OS authenticates each user, enforces access permissions on files and organises each user's files in named folders.",
+    "grading_criterion": "1: Identifies user authentication or accounts\n1: Explains enforcing file access permissions\n1: Explains file organisation or retrieval",
+    "student_guidance": "Consider how the user is identified.\nConsider which files the user may change.\nDescribe how the work is named or retrieved.",
+    "objective_ids": [
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u07-q06",
+    "position": 6,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A photo application uses a library to display images and asks the OS to read them from disk. Distinguish the roles of the library and the OS.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The library supplies reusable display routines to the developer. The OS manages file retrieval and hardware access. The application calls both services to show the image.",
+    "grading_criterion": "1: Describes reusable routine provided by the library\n1: Describes OS file or hardware management\n1: Links application use of both to the scenario",
+    "student_guidance": "Describe what the library supplies to developers.\nDescribe what the OS does with stored files or devices.\nExplain how the application uses both.",
+    "objective_ids": [
+      "9618-5.1-04",
+      "9618-5.1-02"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u07-q07",
+    "position": 7,
+    "active": true,
+    "kind": "open",
+    "points": 4,
+    "prompt": "A workstation becomes slow while many programs run. Its magnetic HDD contains fragmented files and reports a disk error. Explain two relevant OS actions and two utility actions.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The OS allocates RAM and schedules CPU time among processes. Disk analysis can check the HDD for errors, and defragmentation can reorganise fragmented file blocks.",
+    "grading_criterion": "1: Explains memory allocation or tracking\n1: Explains process scheduling\n1: Identifies disk analysis/repair and its purpose\n1: Explains HDD defragmentation and contiguous blocks",
+    "student_guidance": "Consider how running programs use RAM.\nConsider how they share CPU time.\nAddress the reported disk error.\nAddress the separated file blocks on a magnetic HDD.",
+    "objective_ids": [
+      "9618-5.1-02",
+      "9618-5.1-03"
+    ],
+    "metadata": {
+      "difficulty": "hard",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.1-u07-q08",
+    "position": 8,
+    "active": true,
+    "kind": "open",
+    "points": 4,
+    "prompt": "A school deploys two applications using the same DLL. One PC lacks the DLL. Explain two developer benefits and two consequences for deployment or maintenance.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Reusable library code saves development effort and can rely on tested routines. A shared DLL avoids duplicate copies, but the missing compatible DLL must be installed for the applications to run.",
+    "grading_criterion": "1: Explains saved development effort\n1: Explains benefit of tested routine\n1: Explains shared code or easier central maintenance\n1: Explains dependency on an installed compatible DLL",
+    "student_guidance": "Consider the effort of writing shared code.\nConsider whether the routine has already been tested.\nConsider storage or maintenance of shared code.\nIdentify the missing run-time requirement.",
+    "objective_ids": [
+      "9618-5.1-04"
+    ],
+    "metadata": {
+      "difficulty": "hard",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  }
+]

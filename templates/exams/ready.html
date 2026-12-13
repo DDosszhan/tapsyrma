@@ -1,9 +1,18 @@
 {% extends "exams/base.html" %}{% load static %}
-{% block extra_head %}<script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=4"></script>{% endblock %}
+{% block page_title %}{% if invitation.exam.is_system_software_assessment %}{{ invitation.exam.title }} · {% endif %}{% endblock %}
+{% block body_attributes %}{% if invitation.exam.is_system_software_assessment %} class="unit-page unit-assessment"{% endif %}{% endblock %}
+{% block extra_head %}
+{% if invitation.exam.is_system_software_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
+<script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=7"></script>
+{% endblock %}
 {% block content %}
 <section data-exam-setup>
+{% if invitation.exam.is_system_software_assessment %}
+  {% include "exams/_assessment_heading.html" with exam=invitation.exam student=invitation.student setup=True %}
+{% else %}
 <h1>{{ invitation.exam.title }}</h1><p>{{ invitation.student.name }} · {{ invitation.exam.subject }} · {{ invitation.exam.get_grade_display }} · {{ invitation.exam.assessment_style }} format</p>
 <p>{{ invitation.exam.question_count }} question{{ invitation.exam.question_count|pluralize }}, {{ invitation.exam.total_points }} points, {{ invitation.exam.duration_minutes }} minutes.</p>
+{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if expired %}<p class="error">The start deadline has passed.</p>
 {% elif invitation.variant_status == "ready" %}
@@ -16,5 +25,9 @@
   <noscript><p>Enable JavaScript to start the exam.</p></noscript>
 {% elif invitation.variant_status == "error" %}<p>Your question set could not be prepared. Ask the person who issued your code to retry generation.</p>
 {% else %}<p>Your question set is being prepared. Refresh this page shortly.</p><meta http-equiv="refresh" content="10">{% endif %}
+{% if invitation.exam.is_system_software_assessment %}
+  {% if chapter %}<a class="chapter-return" href="{% url 'section_detail' chapter.course_id chapter.pk %}">← Back to {{ chapter.title }}</a>
+  {% else %}<a class="chapter-return" href="{% url 'enter' %}">← Back to home</a>{% endif %}
+{% endif %}
 </section>
 {% endblock %}

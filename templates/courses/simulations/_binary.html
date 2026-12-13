@@ -1,0 +1,11 @@
+<div data-sim-controls data-bits="{{ params.bits }}" data-value="{{ params.value }}" hidden>
+  <fieldset class="simulation-bit-field">
+    <legend>Binary bits</legend>
+    <div class="simulation-bits" data-bit-grid></div>
+  </fieldset>
+  <label class="simulation-number">
+    <span>Unsigned decimal value</span>
+    <input type="number" step="1" min="0" inputmode="numeric" data-binary-decimal value="{{ params.value }}">
+  </label>
+  <p data-binary-result role="status"></p>
+</div>

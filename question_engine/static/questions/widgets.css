@@ -1,0 +1,14 @@
+.question-stem{white-space:pre-wrap}
+.question-stem--fixed{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.question-table-scroll,.question-code{box-sizing:border-box;max-width:100%;overflow-x:auto;margin:0 0 16px;padding:12px;border:1px solid #d6dfe9;border-radius:8px;font:1em/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+pre.question-table-scroll,.question-code{white-space:pre}
+.question-table-scroll table{border-collapse:collapse;min-width:100%;text-align:left;white-space:nowrap}
+.question-table-scroll :is(th,td){padding:6px 10px;border:1px solid #d6dfe9}
+.question-table-scroll th{background:#f3f6fa}
+.question-table-hint{display:none}
+.matching-row{display:block;margin:10px 0}
+.matching-choices{margin:0 0 16px;padding-left:32px}
+.matching-choices--lettered{list-style:none;padding-left:0}
+.matching-choices li{margin:6px 0;overflow-wrap:anywhere}
+.matching-select{display:block;width:170px}
+[data-repeatable-matching] .matching-select{width:min(100%,260px)}

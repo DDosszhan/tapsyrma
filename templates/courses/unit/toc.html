@@ -1,0 +1,8 @@
+<nav class="unit-toc" aria-label="Unit contents">
+  <details open>
+    <summary>On this page {% include "courses/unit/icon.html" with name="down" %}</summary>
+    <div class="toc-links">
+      {% for item in outline %}<a href="#{{ item.anchor }}">{{ item.title }}</a>{% endfor %}
+    </div>
+  </details>
+</nav>

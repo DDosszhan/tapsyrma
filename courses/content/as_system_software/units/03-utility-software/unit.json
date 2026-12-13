@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "id": "9618-5.1-u03",
+  "title": "Utility Software",
+  "position": 3,
+  "type": "theory",
+  "topic_id": "9618-5.1",
+  "estimated_minutes": 10,
+  "objective_ids": [
+    "9618-5.1-03"
+  ],
+  "prerequisites": [
+    "9618-5.1-u02"
+  ],
+  "content_file": "content.json"
+}

@@ -20,6 +20,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
+from question_engine.marking import score_marking_model
 from .ai import blueprint, suggest_marking_scheme
 from .fixed_questions import (XLSX_COLUMNS, answer_items_from_question, normalize_question, read_fixed_questions,
                               validate_question_image, validate_question_set, validate_stored_questions)
@@ -91,6 +92,9 @@ class ExamAdminForm(forms.ModelForm):
         self.instance.mode = mode
         self.imported_questions = None
         publishing = cleaned.get("published") and self.instance.pk
+        if self.instance.pk and self.instance.portable_data and cleaned.get("answers_released"):
+            if publishing or Attempt.objects.filter(invitation__exam=self.instance, status=Attempt.Status.ACTIVE).exists():
+                self.add_error("answers_released", "Close this assessment and wait for active attempts before releasing feedback.")
         upload_questions = cleaned.get("questions_file")
         if upload_questions:
             try:
@@ -364,7 +368,7 @@ class ExamAdmin(admin.ModelAdmin):
     list_filter = ["grade", "mode", "subject"]
     search_fields = ["title", "subject", "syllabus_text"]
     readonly_fields = ["created_by", "created_at", "updated_at", "upload_questions_link",
-                       "generate_schemes_control"]
+                       "generate_schemes_control", "portable_preview"]
     fieldsets = [
         ("Exam", {"fields": ["title", "subject", "grade", "mode"]}),
         ("Syllabus", {"fields": ["syllabus_file", "syllabus_text"], "description": "Upload a TXT, PDF or DOCX file, or paste the text. Check the extracted text after saving."}),
@@ -377,6 +381,15 @@ class ExamAdmin(admin.ModelAdmin):
         if not obj and not _legacy_generated_submission(request):
             return [("Новый тест", {"fields": ["title", "subject", "grade", "duration_minutes", "questions_file"],
                 "description": "Загрузите вопросы, затем проверьте схемы оценивания и опубликуйте тест."})]
+        if obj and obj.portable_data:
+            groups = [
+                ("Тест", {"fields": ["title", "subject", "grade", "duration_minutes", "question_count", "total_points"]}),
+                ("Импортированное задание", {"fields": ["portable_preview", "student_instructions"]}),
+                ("Публикация", {"fields": ["published"]}),
+            ]
+            if obj.published or obj.invitation_set.exists():
+                groups.append(("После проверки", {"fields": ["answers_released"]}))
+            return groups
         if obj and obj.mode == Exam.Mode.FIXED:
             groups = [
                 ("Тест", {"fields": ["title", "subject", "grade", "duration_minutes"]}),
@@ -395,6 +408,14 @@ class ExamAdmin(admin.ModelAdmin):
                                )}))
             return groups
         return super().get_fieldsets(request, obj)
+
+    @admin.display(description="Предпросмотр и ключи")
+    def portable_preview(self, obj):
+        return format_html(
+            '{} · <a href="{}">Предпросмотр для ученика</a> · <a href="{}?exam__id__exact={}">Ключи для учителя</a>',
+            obj.portable_data["id"], reverse("exam_preview", args=[obj.pk]),
+            reverse("admin:exams_question_changelist"), obj.pk,
+        )
 
     @admin.display(description="Import questions")
     def upload_questions_link(self, obj):
@@ -480,9 +501,13 @@ class ExamAdmin(admin.ModelAdmin):
             base += ["subject", "grade", "syllabus_file", "syllabus_text", "question_count", "total_points", "auto_structure"]
         if obj and (obj.published or obj.invitation_set.exists()):
             base += ["student_instructions", "reference_text"]
+        if obj and obj.portable_data:
+            base += ["title", "student_instructions", "reference_text"]
         return base
 
     def get_inline_instances(self, request, obj=None):
+        if obj and obj.portable_data:
+            return []
         if not obj and not _legacy_generated_submission(request):
             return []
         instances = super().get_inline_instances(request, obj)
@@ -520,7 +545,7 @@ class ExamAdmin(admin.ModelAdmin):
         if not exam or not self.has_change_permission(request, exam):
             raise PermissionDenied
         question = get_object_or_404(Question, pk=question_id, exam=exam, invitation__isnull=True)
-        if (exam.mode != Exam.Mode.FIXED or exam.published or exam.invitation_set.exists()
+        if (exam.portable_data or exam.mode != Exam.Mode.FIXED or exam.published or exam.invitation_set.exists()
                 or question.kind != ExamQuestionRule.Kind.OPEN
                 or question.grading_mode != Question.GradingMode.AI
                 or question.image or question.requires_image):
@@ -579,7 +604,7 @@ class ExamAdmin(admin.ModelAdmin):
         exam = self.get_object(request, object_id)
         if not exam or not self.has_change_permission(request, exam):
             raise PermissionDenied
-        if exam.mode != Exam.Mode.FIXED or exam.published or exam.invitation_set.exists():
+        if exam.portable_data or exam.mode != Exam.Mode.FIXED or exam.published or exam.invitation_set.exists():
             raise PermissionDenied("Only a fixed exam draft without issued codes can be replaced.")
         form = FixedQuestionUploadForm(request.POST or None, request.FILES or None)
         if request.method == "POST" and form.is_valid():
@@ -589,7 +614,7 @@ class ExamAdmin(admin.ModelAdmin):
                     raise ValidationError("В новом тесте используется проверка ИИ. Удалите режим manual из файла.")
                 with transaction.atomic():
                     locked = Exam.objects.select_for_update().get(pk=exam.pk)
-                    if locked.mode != Exam.Mode.FIXED or locked.published or locked.invitation_set.exists():
+                    if locked.portable_data or locked.mode != Exam.Mode.FIXED or locked.published or locked.invitation_set.exists():
                         raise ValidationError("This exam was published or a code was issued during upload.")
                     locked.questions.filter(invitation__isnull=True).delete()
                     Question.objects.bulk_create([Question(exam=locked, **row) for row in rows])
@@ -619,6 +644,13 @@ class QuestionAdmin(admin.ModelAdmin):
                        "rubric", "model_answer", "subtopic_explanation", "answer_explanation", "created_at"]
     actions = None
 
+    @admin.display(description="Метаданные импортированного вопроса")
+    def imported_metadata(self, obj):
+        return format_html("<pre>{}</pre>", json.dumps(obj.portable_data, ensure_ascii=False, indent=2))
+
+    def get_readonly_fields(self, request, obj=None):
+        return (*self.readonly_fields, "imported_metadata") if obj and obj.curriculum_id else self.readonly_fields
+
     def has_module_permission(self, request):
         return request.user.is_superuser
 
@@ -633,7 +665,7 @@ class QuestionAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return (request.user.is_superuser and obj is not None and not obj.invitation_id
-                and not obj.exam.published and not obj.exam.invitation_set.exists())
+                and not obj.curriculum_id and not obj.exam.published and not obj.exam.invitation_set.exists())
 
 
 class StudentAdminForm(forms.ModelForm):
@@ -1074,6 +1106,19 @@ class GradeAppealReviewForm(forms.ModelForm):
                 score < 0 or score > criterion["points"] for score, criterion in zip(scores, rubric)
             ):
                 self.add_error("criterion_scores", "Enter one whole-number score within the limit for each criterion.")
+            elif self.instance.question.curriculum_id:
+                question = self.instance.question
+                try:
+                    awarded = score_marking_model(
+                        question.interaction.get("marking_model"), rubric, question.points, scores,
+                    )
+                except ValueError as exc:
+                    self.add_error("criterion_scores", str(exc))
+                else:
+                    if awarded != scores:
+                        self.add_error("criterion_scores", "The marks do not satisfy the authored caps or prerequisites.")
+                    else:
+                        data["parsed_scores"] = awarded
             else:
                 data["parsed_scores"] = scores
         return data

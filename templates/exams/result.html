@@ -1,22 +1,31 @@
 {% extends "portal/base.html" %}
 {% load static exam_tags %}
 {% block title %}{{ exam.title }} result{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'exams/result.css' %}">{% endblock %}
-{% block page_class %}result-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'exams/result.css' %}">
+  {% if exam.is_system_software_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
+{% endblock %}
+{% block page_class %}result-page{% if exam.is_system_software_assessment %} unit-page unit-assessment{% endif %}{% endblock %}
 
 {% block main %}
 <main class="portal-content">
+  {% if chapter %}<a class="chapter-return" href="{% url 'section_detail' chapter.course_id chapter.pk %}">← Back to {{ chapter.title }}</a>{% endif %}
+  {% if exam.is_system_software_assessment %}
+    {% include "exams/_assessment_heading.html" with result=True %}
+  {% else %}
   <header class="result-heading">
     <h1 class="portal-title">{{ exam.title }}</h1>
     {% if attempt.submitted_at %}
       <p class="portal-meta">Submitted <time datetime="{{ attempt.submitted_at|date:'c' }}">{{ attempt.submitted_at|date:"j M Y, H:i" }}</time></p>
     {% endif %}
   </header>
+  {% endif %}
 
   <section class="portal-card result-summary" aria-labelledby="result-title">
     <div class="result-overview">
       <h2 id="result-title">Exam result</h2>
-      {% if attempt.status == "done" %}
+      {% if awaiting_release %}
+        <p>Your answers were submitted. Results will appear after your teacher releases them.</p>
+      {% elif attempt.status == "done" %}
         <p class="result-score">{% if pending_review_count %}Provisional score: {% endif %}{{ attempt.score }} / {{ exam.total_points }} points</p>
         {% if pending_review_count %}
           <p>Questions awaiting {% if exam.grade == 0 %}manual{% else %}teacher{% endif %} review: {{ pending_review_count }}. The displayed score may change.</p>
@@ -43,7 +52,7 @@
     </div>
   </section>
 
-  {% if exam.mode != "fixed" or attempt.status == "done" %}
+  {% if not awaiting_release %}{% if exam.mode != "fixed" or attempt.status == "done" %}
     <div class="result-layout">
       <aside class="portal-card result-map" aria-labelledby="result-map-title">
         <h2 id="result-map-title">Result map</h2>
@@ -142,13 +151,15 @@
                 <h3>Correct answers</h3>
                 <ul>{% for label, value in item.correct_rows %}<li>{{ label }}: {{ value }}</li>{% endfor %}</ul>
               {% endif %}
-              <details><summary>Subtopic explanation: {{ item.question.subtopic }}</summary><p>{{ item.question.subtopic_explanation|linebreaksbr }}</p></details>
+              {% if item.question.subtopic_explanation or not exam.is_system_software_assessment %}
+                <details><summary>Subtopic explanation: {{ item.question.subtopic }}</summary><p>{{ item.question.subtopic_explanation|linebreaksbr }}</p></details>
+              {% endif %}
               <details><summary>Answer explanation</summary><p>{{ item.question.answer_explanation|linebreaksbr }}</p><p><strong>Model answer:</strong> {{ item.display_model_answer|linebreaksbr }}</p></details>
             {% endif %}
           </section>
         {% endfor %}
       </div>
     </div>
-  {% endif %}
+  {% endif %}{% endif %}
 </main>
 {% endblock %}

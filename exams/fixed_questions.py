@@ -5,6 +5,8 @@ import re
 
 from django.core.exceptions import ValidationError
 
+from question_engine.interactions import MAX_STRUCTURED_ITEMS
+
 from .syllabus import extract_syllabus_text
 
 
@@ -14,7 +16,6 @@ XLSX_COLUMNS = (
     "topic_explanation", "answer_explanation", "ordering_rule", "matching_rule", "cloze_group_sizes",
 )
 MAX_QUESTIONS = 1000
-MAX_STRUCTURED_ITEMS = 100
 MAX_FILE_BYTES = 10 * 1024 * 1024
 QUESTION_HEADER = re.compile(r"(?im)^[ \t]*(?:Question|Вопрос)[ \t]+(\d+)\b[^\r\n]*")
 MARKS = re.compile(r"(?i)[\[(][ \t]*(\d+)[ \t]*(?:marks?|балл(?:а|ов)?)[ \t]*[\])]")
@@ -404,6 +405,10 @@ def validate_question_set(rows, *, require_questions=True):
 
 
 def validate_stored_questions(exam):
+    if exam.portable_data:
+        from .portable_assessment import validate_stored_assessment
+
+        return validate_stored_assessment(exam)
     rows = []
     for question in exam.questions.filter(invitation__isnull=True).order_by("slot"):
         row = normalize_question({

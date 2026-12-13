@@ -1,0 +1,52 @@
+{% load question_tags %}
+{% if q.kind == 'mcq' %}
+  {% for option in q.options %}
+    <label><input type="radio" name="q_{{ q.id }}" value="{{ forloop.counter0 }}" {% if answers|dict_get:q.id == forloop.counter0|stringformat:'s' %}checked{% endif %}> {{ option }}</label>
+  {% endfor %}
+{% elif q.kind == 'multiselect' %}
+  <p>{% if widget.require_exact %}Select exactly{% else %}Select up to{% endif %} {{ widget.max_choices }} options.</p>
+  {% for option in widget.options %}
+    <label class="question-choice">
+      <input type="checkbox" name="q_{{ q.id }}_{{ forloop.counter0 }}" value="1" {% if answers|dict_get:q.id|has_index:forloop.counter0 %}checked{% endif %}>
+      {{ option }}
+    </label>
+  {% endfor %}
+{% elif q.kind == 'matching' or q.kind == 'ordering' %}
+  {% if q.kind == 'matching' %}
+    {% include 'questions/_match_fields.html' with rows=widget.left repeats=widget.repeatable_matching %}
+  {% else %}
+    {% include 'questions/_match_fields.html' with rows=widget.options ordering=True %}
+  {% endif %}
+{% elif q.kind == 'open' %}
+  {% with saved=answers|dict_get:q.id %}
+    {% if q.interaction.response_layout == 'trace_table_v1' %}
+      <div class="trace-explanation">
+        <label for="q_{{ q.id }}_comparison">Register compared by CMP</label>
+        <input id="q_{{ q.id }}_comparison" type="text" name="q_{{ q.id }}_comparison" value="{{ saved.comparison }}" maxlength="120" autocomplete="off">
+        <label for="q_{{ q.id }}_reason">Explanation</label>
+        <textarea id="q_{{ q.id }}_reason" name="q_{{ q.id }}_reason" maxlength="3400">{{ saved.reason }}</textarea>
+      </div>
+    {% elif q.interaction.response_layout == 'open_parts_v1' %}
+      <div class="open-parts" role="group" aria-label="Answers by part">
+        {% for part in q.interaction.parts %}
+          <div class="open-part">
+            <label for="q_{{ q.id }}_part_{{ part.key }}">Answer ({{ part.key }})</label>
+            {% if part.multiline %}
+              <textarea id="q_{{ q.id }}_part_{{ part.key }}" name="q_{{ q.id }}_part_{{ part.key }}" maxlength="3400" rows="3">{{ saved|dict_get:part.key }}</textarea>
+            {% else %}
+              <input id="q_{{ q.id }}_part_{{ part.key }}" type="text" name="q_{{ q.id }}_part_{{ part.key }}" value="{{ saved|dict_get:part.key }}" maxlength="500" autocomplete="off">
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <label for="q_{{ q.id }}">Your answer</label>
+      <textarea id="q_{{ q.id }}" name="q_{{ q.id }}" maxlength="5000">{{ saved }}</textarea>
+    {% endif %}
+  {% endwith %}
+{% elif q.kind == 'diagram_labelling' %}
+  {% for label in widget.labels %}
+    <label class="question-label" for="q_{{ q.id }}_{{ forloop.counter0 }}">{{ label }}</label>
+    <input class="question-label-input" id="q_{{ q.id }}_{{ forloop.counter0 }}" name="q_{{ q.id }}_{{ forloop.counter0 }}" type="text" maxlength="120" autocomplete="off">
+  {% endfor %}
+{% endif %}

@@ -1,0 +1,118 @@
+[
+  {
+    "question_id": "9618-5.2-u11-q01",
+    "position": 1,
+    "active": true,
+    "kind": "mcq",
+    "points": 1,
+    "prompt": "What does a Java compiler produce in the simplified Java translation model?",
+    "option_a": "Bytecode",
+    "option_b": "Only assembly mnemonics",
+    "option_c": "A formatted disk",
+    "option_d": "A DLL",
+    "correct_option": 1,
+    "accepted_answers": "",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.2-03"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "identify",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u11-q02",
+    "position": 2,
+    "active": true,
+    "kind": "short",
+    "points": 1,
+    "prompt": "Name the software that executes Java bytecode on the target platform.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "java virtual machine\njvm",
+    "model_answer": "",
+    "grading_criterion": "",
+    "student_guidance": "",
+    "objective_ids": [
+      "9618-5.2-03"
+    ],
+    "metadata": {
+      "difficulty": "easy",
+      "command_word": "state",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "deterministic"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u11-q03",
+    "position": 3,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "Put these stages in order and explain the role of the middle stage: Java source, JVM execution, bytecode.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "Java source is compiled into bytecode; a JVM then executes the bytecode. Bytecode is an intermediate form that a suitable JVM can run on different platforms.",
+    "grading_criterion": "1: Places Java source before bytecode\n1: Places bytecode before JVM execution\n1: Explains bytecode as intermediate platform-independent code",
+    "student_guidance": "Identify the starting form of the program.\nIdentify the form used by the run-time software.\nExplain why that middle form can be reused.",
+    "objective_ids": [
+      "9618-5.2-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  },
+  {
+    "question_id": "9618-5.2-u11-q04",
+    "position": 4,
+    "active": true,
+    "kind": "open",
+    "points": 3,
+    "prompt": "A Java program works on one computer but another computer has no JVM. Explain why bytecode alone is insufficient and how the program can run there.",
+    "option_a": "",
+    "option_b": "",
+    "option_c": "",
+    "option_d": "",
+    "correct_option": null,
+    "accepted_answers": "",
+    "model_answer": "The bytecode is not directly the target CPU's machine code. A suitable JVM for the second computer must be installed to execute the bytecode, allowing the same compiled bytecode to be used.",
+    "grading_criterion": "1: States bytecode is not directly executable as native machine code\n1: States a suitable JVM is required on the target\n1: Explains the same bytecode can then run across platforms",
+    "student_guidance": "Consider whether the intermediate form is native CPU instructions.\nIdentify the software required on the second platform.\nExplain what can be reused across platforms.",
+    "objective_ids": [
+      "9618-5.2-03"
+    ],
+    "metadata": {
+      "difficulty": "medium",
+      "command_word": "explain",
+      "source_type": "original_exam_style",
+      "source_refs": [
+        "cambridge-9618-2027-2029-v3"
+      ],
+      "grading_method": "rubric"
+    }
+  }
+]
