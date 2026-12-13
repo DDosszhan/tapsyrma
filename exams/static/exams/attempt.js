@@ -1,3 +1,35 @@
+async function showExamBattery(indicator) {
+  if (!indicator || typeof navigator.getBattery !== 'function') return;
+
+  let battery;
+  try {
+    battery = await navigator.getBattery();
+  } catch {
+    return;
+  }
+
+  const levelLabel = indicator.querySelector('[data-battery-level]');
+  const warning = indicator.parentElement.querySelector('[data-battery-warning]');
+  let hasReading = false;
+  function update() {
+    const {level, charging} = battery;
+    // A browser without battery data can report 100% and charging by default.
+    hasReading ||= level < 1 || !charging;
+    if (!hasReading) return;
+
+    const percent = Math.round(level * 100);
+    levelLabel.textContent = `Battery ${percent}%${charging && percent < 100 ? ' · Charging' : ''}`;
+    indicator.parentElement.hidden = false;
+    indicator.hidden = false;
+    const message = !charging && level <= 0.2 ? 'Low battery. Connect a charger.' : '';
+    if (warning.textContent !== message) warning.textContent = message;
+  }
+
+  battery.addEventListener('levelchange', update);
+  battery.addEventListener('chargingchange', update);
+  update();
+}
+
 export function initExamAttempt(shell, fullscreen = null) {
   const content = shell.querySelector('[data-exam-content]');
   const preview = content.dataset.preview === 'true';
@@ -243,4 +275,5 @@ export function initExamAttempt(shell, fullscreen = null) {
     tick();
     setInterval(tick, 1000);
   }
+  showExamBattery(content.querySelector('[data-exam-battery]'));
 }

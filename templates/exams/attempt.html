@@ -70,6 +70,11 @@ pre.question-table-scroll,.question-code{white-space:pre}
 .exam-student-instructions{white-space:pre-wrap;margin:0 0 18px}
 .exam-toolbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;border:1px solid #dce2ea;border-radius:8px;padding:8px 12px;margin:0 0 16px}
 .exam-toolbar .exam-timer{position:static;z-index:auto;min-width:0;margin:0;padding:0;border:0;font-size:1.1rem}
+.exam-clock{margin:0}
+.exam-toolbar .exam-clock{font-size:inherit}
+.exam-battery,.exam-battery-warning{font-size:.875rem;line-height:1.4;font-weight:600}
+.exam-battery{color:#40516a;margin-top:4px}
+.exam-battery-warning:not(:empty){display:block;color:#91350d;margin-top:2px}
 .exam-reference{flex:none;margin:0}
 .exam-reference summary{list-style:none;background:#124ab3;color:white;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:650;white-space:nowrap}
 .exam-reference summary::-webkit-details-marker{display:none}
@@ -77,7 +82,7 @@ pre.question-table-scroll,.question-code{white-space:pre}
 .exam-reference-content{position:absolute;right:0;top:calc(100% + 8px);box-sizing:border-box;width:min(600px,100%);max-height:70vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:white;border:1px solid #d6dfe9;border-radius:10px;padding:16px;box-shadow:0 5px 24px #17203326;font-weight:400}
 @media(max-width:600px){.exam-toolbar .exam-timer{font-size:.95rem}.exam-reference summary{font-size:.9rem;padding:8px}}
 [data-exam-questions][hidden],[data-exam-reference][hidden]{display:none}
-</style><script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=2"></script>{% endblock %}
+</style><script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=3"></script>{% endblock %}
 {% block content %}
 <div data-exam-shell>
 {% if not preview %}{% include "exams/fullscreen_gate.html" %}{% endif %}
@@ -86,7 +91,13 @@ pre.question-table-scroll,.question-code{white-space:pre}
 {% if attempt.invitation.exam.student_instructions %}<p class="exam-student-instructions" data-exam-reference{% if not preview %} hidden{% endif %}>{{ attempt.invitation.exam.student_instructions }}</p>{% endif %}
 {% if preview %}<p class="visibility-warning">Student preview. Answers are not saved.</p>{% endif %}
 {% if attempt.invitation.exam.reference_text %}<div class="exam-toolbar">{% endif %}
-{% if preview %}<p class="score exam-timer">Time limit: {{ attempt.invitation.exam.duration_minutes }} minutes (preview)</p>{% elif attempt.deadline_at %}<p class="score exam-timer" role="timer">Time remaining: <span id="countdown" data-remaining="{{ remaining_seconds }}">{{ remaining_seconds }} s</span></p>{% endif %}
+{% if preview %}<p class="score exam-timer">Time limit: {{ attempt.invitation.exam.duration_minutes }} minutes (preview)</p>{% else %}
+<div class="exam-timer"{% if not attempt.deadline_at %} hidden{% endif %}>
+  {% if attempt.deadline_at %}<p class="score exam-clock" role="timer">Time remaining: <span id="countdown" data-remaining="{{ remaining_seconds }}">{{ remaining_seconds }} s</span></p>{% endif %}
+  <div class="exam-battery" data-exam-battery hidden><span data-battery-level></span></div>
+  <span class="exam-battery-warning" data-battery-warning role="status"></span>
+</div>
+{% endif %}
 {% if attempt.invitation.exam.reference_text %}<details class="exam-reference" data-exam-reference{% if not preview %} hidden{% endif %}><summary aria-label="Instruction reference">Reference</summary><div class="exam-reference-content">{{ attempt.invitation.exam.reference_text }}</div></details></div>{% endif %}
 <p id="visibility-warning" class="visibility-warning" role="alert" hidden></p>
 <div class="exam-layout" data-exam-questions{% if not preview %} hidden{% endif %}>
