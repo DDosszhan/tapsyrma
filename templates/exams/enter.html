@@ -74,6 +74,9 @@
               {% else %}
                 <p>No lessons yet.</p>
               {% endif %}
+              {% for chapter in course.open_assessments %}
+                <p><a href="{% url 'chapter_assessment' course.pk chapter.pk %}">{{ chapter.title }} assessment →</a></p>
+              {% endfor %}
             </div>
           {% empty %}<p>No courses are available for your grade yet.</p>{% endfor %}
         </section>

@@ -8,6 +8,8 @@ from django.db import models
 
 
 class Exam(models.Model):
+    SYSTEM_SOFTWARE_UNIT_ID = "9618-5-u20"
+
     class Mode(models.TextChoices):
         GENERATED = "generated", "Different generated questions for each student"
         FIXED = "fixed", "Same teacher-provided questions for everyone"
@@ -65,7 +67,13 @@ class Exam(models.Model):
 
     @property
     def is_system_software_assessment(self):
-        return self.mode == self.Mode.FIXED and self.portable_data.get("id") == "9618-5-u20"
+        return self.mode == self.Mode.FIXED and self.portable_data.get("id") == self.SYSTEM_SOFTWARE_UNIT_ID
+
+    @classmethod
+    def published_for_codes(cls):
+        # Most exams lack a JSON id. Negating that lookup directly can discard SQL NULLs too.
+        chapter_ids = cls.objects.filter(mode=cls.Mode.FIXED, portable_data__id=cls.SYSTEM_SOFTWARE_UNIT_ID)
+        return cls.objects.filter(published=True).exclude(pk__in=chapter_ids.values("pk"))
 
     def clean(self):
         errors = {}

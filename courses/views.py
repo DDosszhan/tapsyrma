@@ -164,14 +164,18 @@ def course_detail(request, course_id):
                                                    "resume_lesson": recent.lesson if recent else None})
 
 
-def _assessment_entry(student, exam):
+def _assessment_entry(student, section, exam):
     """Return only an authorized attempt destination, never unreleased scores."""
     attempt = (Attempt.objects.filter(invitation__student=student, invitation__exam=exam)
-               .only("status").order_by("-started_at", "-pk").first())
+               .only("status", "deadline_at").order_by("-started_at", "-pk").first())
     if not attempt:
+        if exam.is_system_software_assessment:
+            return {"url": reverse("chapter_assessment", args=[section.course_id, section.pk]),
+                    "label": "Start anytime"}
         return {"url": reverse("enter") + "#exam-heading", "label": "Enter code"}
     if attempt.status == Attempt.Status.ACTIVE:
-        return {"url": reverse("exam_attempt", args=[attempt.pk]), "label": "Resume exam"}
+        expired = attempt.deadline_at and attempt.deadline_at <= timezone.now()
+        return {"url": reverse("exam_attempt", args=[attempt.pk]), "label": "Submitted" if expired else "Resume"}
     return {"url": reverse("exam_result_history", args=[attempt.pk]), "label": "Submitted"}
 
 
@@ -218,8 +222,10 @@ def section_detail(request, course_id, section_id, lesson_id=None):
     questions, mastery = _practice_state(student, current) if current else ([], None)
     layout = _display_blocks(current, questions) if current else {}
     navigation = chapter_navigation(section, lessons, current)
+    if assessment:
+        navigation["exam_entry"] = _assessment_entry(student, section, assessment)
     template = "courses/section.html"
-    if navigation:
+    if navigation.get("chapter_design"):
         prepare_chapter_progress(student, lessons)
         if not current:
             template = "courses/unit/map.html"
@@ -227,8 +233,6 @@ def section_detail(request, course_id, section_id, lesson_id=None):
             navigation["resume_lesson"] = next(
                 (lesson for lesson in lessons if latest and latest.lesson_id == lesson.pk), None,
             )
-        if assessment:
-            navigation["exam_entry"] = _assessment_entry(student, assessment)
     return render(request, template, {"course": section.course, "section": section, **navigation,
         "subsections": subsections, "lessons": lessons, "assessment": assessment,
         "current": current, "opened_count": opened_count,

@@ -43,6 +43,8 @@ urlpatterns = [
          name="course_lesson_diagram"),
     path("courses/<int:course_id>/", course_views.course_detail, name="course_detail"),
     path("courses/<int:course_id>/sections/<int:section_id>/", course_views.section_detail, name="section_detail"),
+    path("courses/<int:course_id>/sections/<int:section_id>/assessment/",
+         exam_views.chapter_assessment, name="chapter_assessment"),
     path("courses/<int:course_id>/sections/<int:section_id>/lessons/<int:lesson_id>/",
          course_views.section_detail, name="lesson_detail"),
     path("courses/<int:course_id>/sections/<int:section_id>/lessons/<int:lesson_id>/practice/",

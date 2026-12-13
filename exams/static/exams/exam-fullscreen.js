@@ -1,4 +1,4 @@
-import {initExamAttempt} from './attempt.js?v=7';
+import {initExamAttempt} from './attempt.js?v=8';
 
 const root = document.documentElement;
 // iPad can report a desktop user agent and use a trackpad as its primary pointer.
@@ -80,9 +80,10 @@ function mountStart(form) {
   const setup = form.closest('[data-exam-setup]');
   const button = form.querySelector('button');
   if (touchExam) {
+    const label = form.hasAttribute('data-assessment-start') ? 'Start assessment' : 'Start exam';
     setup.querySelector('[data-exam-start-instructions]').textContent =
-      'The timer starts when you select Start exam. Stay on this tab until you submit.';
-    button.textContent = 'Start exam';
+      `The timer starts when you select ${label}. Stay on this tab until you submit.`;
+    button.textContent = label;
     button.disabled = false;
     return;
   }

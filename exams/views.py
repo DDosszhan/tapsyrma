@@ -9,18 +9,20 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.db.models.functions import Coalesce
 from django.http import FileResponse, Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from courses.models import Course, Section
 from question_engine import EXAM_STRUCTURED_KINDS, read_structured_answer, valid_option_index
 
+from .attempts import prepare_fixed_invitation, start_attempt
 from .models import Attempt, AttemptVisibilityEvent, Exam, GradeAppeal, Invitation, Question, SharedCode
 from .grading import AUTO_REVIEW_REASON
 from .trace_answers import format_trace_answer, is_trace_question, read_trace_answer, trace_memory_address
@@ -63,9 +65,17 @@ def _latest_work(student):
     return work
 
 
+def _open_assessments(student):
+    return Section.objects.filter(
+        parent__isnull=True, published=True, course__published=True, course__grade=student.grade,
+        assessment__published=True, assessment__grade=student.grade, assessment__mode=Exam.Mode.FIXED,
+        assessment__portable_data__id=Exam.SYSTEM_SOFTWARE_UNIT_ID,
+    )
+
+
 def _render_home(request, error=None):
     student = getattr(request.user, "student_profile", None)
-    exams = Exam.objects.filter(published=True).only(
+    exams = Exam.published_for_codes().only(
         "title", "subject", "grade", "question_count", "duration_minutes", "total_points"
     ).order_by("grade", "subject", "title")
     context = {"student": student, "error": error, "exams": exams}
@@ -74,7 +84,10 @@ def _render_home(request, error=None):
             exams=exams.filter(grade=student.grade),
             active_attempts=_resumable_attempts(request.user).select_related("invitation__exam").only(
                 "started_at", "deadline_at", "invitation__exam__title").order_by("-started_at", "-pk"),
-            courses=Course.for_student_with_progress(student),
+            courses=Course.for_student_with_progress(student).prefetch_related(
+                Prefetch("sections", queryset=_open_assessments(student).only("course_id", "title", "position"),
+                         to_attr="open_assessments"),
+            ),
             latest_work=_latest_work(student),
         )
     return render(request, "exams/enter.html", context)
@@ -136,7 +149,7 @@ def choose_exam(request):
     chosen = Invitation.objects.filter(shared_code=shared, student=student).first()
     if chosen:
         return _select_invitation(request, chosen)
-    exams = Exam.objects.filter(published=True, grade=student.grade).order_by("subject", "title")
+    exams = Exam.published_for_codes().filter(grade=student.grade).order_by("subject", "title")
     if not shared.is_active or shared.expires_at < timezone.now():
         return render(request, "exams/choose.html", {"error": "The code has expired.", "exams": []})
     if request.method == "POST":
@@ -145,8 +158,7 @@ def choose_exam(request):
             return HttpResponseBadRequest("Invalid exam.")
         with transaction.atomic():
             locked = SharedCode.objects.select_for_update().get(pk=shared.pk)
-            exam = Exam.objects.select_for_update().filter(pk=int(exam_id), published=True,
-                                                           grade=student.grade).first()
+            exam = exams.select_for_update().filter(pk=int(exam_id)).first()
             if not locked.is_active or locked.expires_at < timezone.now() or not exam:
                 return render(request, "exams/choose.html", {"error": "This exam or code is no longer available.", "exams": exams})
             if _requires_personal_retake(exam, student.pk):
@@ -277,11 +289,57 @@ def exam_attempt(request, attempt_id):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
+@never_cache
+def chapter_assessment(request, course_id, section_id):
+    student = getattr(request.user, "student_profile", None)
+    if not student:
+        raise PermissionDenied
+    chapters = _open_assessments(student).select_related("course", "assessment")
+    starting = request.method == "POST"
+    if starting:
+        # Lock publication and the same Exam row as code-based starts before checking
+        # for a previous attempt. Two tabs must never receive two timers.
+        chapters = chapters.select_for_update(of=("self", "course", "assessment"))
+    try:
+        with transaction.atomic():
+            chapter = get_object_or_404(chapters, pk=section_id, course_id=course_id)
+            exam = chapter.assessment
+            attempt = (Attempt.objects.filter(invitation__student=student, invitation__exam=exam)
+                       .select_related("invitation__exam", "invitation__student")
+                       .order_by("-started_at", "-pk").first())
+            if starting and attempt is None:
+                # An internal owner for the student's question snapshot. No code is
+                # issued and the session for any other open exam is left untouched.
+                invitation = Invitation.objects.create(
+                    student=student, exam=exam, created_by_id=chapter.course.created_by_id,
+                    code_hash=secrets.token_hex(32), expires_at=timezone.now(),
+                )
+                prepare_fixed_invitation(invitation)
+                start_attempt(invitation, exam)
+    except ValidationError:
+        return render(request, "exams/ready.html", {
+            "chapter": chapter, "exam": exam, "student": student, "direct": True,
+            "error": "The assessment could not be prepared. Your timer has not started. Please tell your teacher.",
+        })
+    if starting:
+        # Same-path GET keeps desktop fullscreen and makes a phone refresh safe.
+        return redirect("chapter_assessment", course_id=course_id, section_id=section_id)
+    if attempt:
+        return _show_attempt(request, attempt, scoped=True)
+    return render(request, "exams/ready.html", {
+        "chapter": chapter, "exam": exam, "student": student, "direct": True,
+    })
+
+
+@login_required
 def session(request):
     invitation = _invitation(request)
     attempt = Attempt.objects.filter(invitation=invitation).first()
     if attempt:
         return _show_attempt(request, attempt, scoped=False)
+    ready = {"invitation": invitation, "exam": invitation.exam, "student": invitation.student,
+             "chapter": _assessment_chapter(invitation)}
     if request.method == "POST":
         with transaction.atomic():
             # A student can have the start page open when the exam is unpublished.
@@ -295,13 +353,12 @@ def session(request):
             if locked.shared_code_id and _requires_personal_retake(exam, locked.student_id, invitation_id=locked.pk):
                 return _render_home(request, PERSONAL_RETAKE_MESSAGE)
             if locked.expires_at < timezone.now():
-                return render(request, "exams/ready.html", {"invitation": locked, "expired": True})
-            ids = list(locked.questions.order_by("slot").values_list("id", flat=True))
-            if locked.variant_status != Invitation.VariantStatus.READY or len(ids) != exam.question_count:
-                return render(request, "exams/ready.html", {"invitation": locked, "error": "Your question set is not ready yet."})
-            Attempt.objects.get_or_create(
-                invitation=locked,
-                defaults={"question_ids": ids, "deadline_at": timezone.now() + timedelta(minutes=exam.duration_minutes)})
+                return render(request, "exams/ready.html", {**ready, "invitation": locked, "expired": True})
+            try:
+                start_attempt(locked, exam)
+            except ValidationError:
+                return render(request, "exams/ready.html", {**ready, "invitation": locked,
+                                                           "error": "Your question set is not ready yet."})
         return redirect("exam_session")
     if not invitation.exam.published:
         return _render_home(request, EXAM_CLOSED_MESSAGE)
@@ -309,8 +366,7 @@ def session(request):
         invitation.exam, invitation.student_id, invitation_id=invitation.pk,
     ):
         return _render_home(request, PERSONAL_RETAKE_MESSAGE)
-    return render(request, "exams/ready.html", {"invitation": invitation, "chapter": _assessment_chapter(invitation),
-                                                 "expired": invitation.expires_at < timezone.now()})
+    return render(request, "exams/ready.html", {**ready, "expired": invitation.expires_at < timezone.now()})
 
 
 def _read_answers(request, questions, *, final=False):

@@ -16,7 +16,14 @@ separate fixed Assessment with an initial duration of 35 minutes. Open the
 chapter preview and Teacher sources in Courses administration. Staff with
 section access can review the paper. Give the chapter editor `courses.change_section`
 and `exams.change_exam` to set the draft Assessment duration from the chapter
-preview before issuing invitations.
+preview before publication.
+
+Publish the course, chapter and linked Assessment. Eligible students can open
+Unit 20 from My courses, the chapter map or Unit 19 at any time. No code or
+prior lesson completion is required. The start button creates the student's
+question set and starts the timer. Reopening resumes the same attempt or
+shows the submission status. A second attempt requires a personal invitation
+from the teacher. Results remain hidden until the teacher releases them.
 
 The map counts completed lessons separately from the timed Assessment. A
 learner's last visit is stored in `LessonProgress.last_opened_at`. Older rows

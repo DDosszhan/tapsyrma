@@ -164,6 +164,7 @@ export function initExamAttempt(shell, fullscreen = null) {
       submitConfirmation.hidden = false;
       updateMissing();
       submitCancel.focus();
+      submitConfirmation.closest('.exam-actions').scrollIntoView({block: 'nearest'});
       return;
     }
     sync.submit();

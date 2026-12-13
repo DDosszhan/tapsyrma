@@ -105,6 +105,118 @@ class ImportedAssessmentTests(TestCase):
         exam.save(update_fields=["published"])
         self.assertEqual(self.client.post(duration_url, {"duration_minutes": 45}).status_code, 403)
 
+    def publish_for_student(self):
+        self.unit["id"] = Exam.SYSTEM_SOFTWARE_UNIT_ID
+        exam = self.import_exam()
+        exam.published = True
+        exam.save(update_fields=["published"])
+        self.chapter.assessment = exam
+        self.chapter.published = True
+        self.chapter.save(update_fields=["assessment", "published"])
+        self.chapter.course.published = True
+        self.chapter.course.save(update_fields=["published"])
+        user = get_user_model().objects.create_user("chapter-learner")
+        self.learner = Student.objects.create(user=user, name="Learner", grade=10, password_change_required=False)
+        self.client.force_login(user)
+        self.entry = reverse("chapter_assessment", args=[self.chapter.course_id, self.chapter.pk])
+        return exam
+
+    def test_direct_entry_only_starts_on_post_and_keeps_answers_across_tabs(self):
+        exam = self.publish_for_student()
+        self.assertContains(self.client.get(reverse("enter")), self.entry)
+        for _ in range(2):
+            page = self.client.get(self.entry)
+            self.assertContains(page, 'action="' + self.entry + '"')
+            self.assertContains(page, "35 minutes")
+            self.assertNotContains(page, "PRIVATE")
+            self.assertNotContains(page, "Give one benefit")
+            self.assertNotContains(page, "code from")
+            self.assertNotContains(page, "<nav>")
+        self.assertFalse(Invitation.objects.exists())
+        self.assertFalse(Attempt.objects.exists())
+        session = self.client.session
+        session["invitation_id"] = 991
+        session.save()
+        page = self.client.post(self.entry, follow=True)
+        self.assertEqual(page.redirect_chain, [(self.entry, 302)])
+        self.assertContains(page, "Give one benefit")
+        self.assertNotContains(page, "PRIVATE")
+        self.assertNotContains(page, "teacher-provenance")
+        self.assertEqual(self.client.session["invitation_id"], 991)
+        attempt = Attempt.objects.get(invitation__student=self.learner, invitation__exam=exam)
+        self.assertAlmostEqual((attempt.deadline_at - attempt.started_at).total_seconds(), 2100, delta=5)
+        clone = attempt.invitation.questions.get()
+        self.assertEqual(attempt.question_ids, [clone.pk])
+        self.assertEqual(clone.curriculum_id, "test-q01")
+        self.assertEqual(clone.interaction["marking_model"], self.keys[0]["marking_model"])
+        data = {"attempt_id": attempt.pk, f"q_{clone.pk}": "Saved draft"}
+        self.assertTrue(self.client.post(reverse("exam_save"), data).json()["saved"])
+        self.assertContains(self.client.post(self.entry, follow=True), "Saved draft")
+        self.assertEqual(Attempt.objects.get().deadline_at, attempt.deadline_at)
+        self.assertEqual(Invitation.objects.count(), 1)
+        self.client.post(reverse("exam_submit"), data)
+        status = self.client.post(self.entry, follow=True)
+        self.assertContains(status, "after your teacher releases them")
+        self.assertContains(status, "Assessment result")
+        self.assertNotContains(status, "PRIVATE")
+        self.assertNotContains(status, "data-exam-start")
+        self.assertEqual(Attempt.objects.get().status, Attempt.Status.PENDING)
+        self.assertEqual(Invitation.objects.count(), 1)
+
+    def test_direct_start_checks_publication_and_eligibility_again(self):
+        exam = self.publish_for_student()
+        self.assertContains(self.client.get(self.entry), "Start assessment")
+        for obj in (exam, self.chapter, self.chapter.course):
+            obj.published = False
+            obj.save(update_fields=["published"])
+            self.assertNotContains(self.client.get(reverse("enter")), self.entry)
+            self.assertEqual(self.client.get(self.entry).status_code, 404)
+            self.assertEqual(self.client.post(self.entry).status_code, 404)
+            obj.published = True
+            obj.save(update_fields=["published"])
+        self.learner.grade = 9
+        self.learner.save(update_fields=["grade"])
+        self.assertEqual(self.client.post(self.entry).status_code, 404)
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.client.post(self.entry).status_code, 403)
+        self.client.logout()
+        self.assertRedirects(self.client.get(self.entry), reverse("login") + "?next=" + self.entry)
+        self.assertFalse(Invitation.objects.exists())
+
+    def test_direct_paper_failure_rolls_back_and_expired_attempt_cannot_restart(self):
+        exam = self.publish_for_student()
+        Exam.objects.filter(pk=exam.pk).update(question_count=2)
+        self.assertContains(self.client.post(self.entry), "Your timer has not started")
+        self.assertFalse(Invitation.objects.exists())
+        Exam.objects.filter(pk=exam.pk).update(question_count=1, duration_minutes=42)
+        self.client.post(self.entry)
+        attempt = Attempt.objects.get()
+        self.assertAlmostEqual((attempt.deadline_at - attempt.started_at).total_seconds(), 2520, delta=5)
+        Attempt.objects.update(deadline_at=timezone.now() - timedelta(seconds=1))
+        self.assertContains(self.client.post(self.entry, follow=True), "after your teacher releases them")
+        self.assertEqual(Attempt.objects.get().status, Attempt.Status.PENDING)
+
+    def test_direct_assessment_does_not_consume_shared_code_or_unlock_other_exams(self):
+        exam = self.publish_for_student()
+        regular = Exam.objects.create(title="Class exam", grade=10, subject="Computer Science",
+                                      question_count=1, total_points=1, published=True)
+        shared = SharedCode.objects.create(code_hash="shared-fixture", created_by=self.teacher,
+                                           expires_at=timezone.now() + timedelta(hours=1))
+        session = self.client.session
+        session["shared_code_id"] = shared.pk
+        session.save()
+        choose = reverse("choose_exam")
+        self.assertContains(self.client.get(choose), regular.title)
+        self.assertNotContains(self.client.get(choose), exam.title)
+        self.assertEqual(self.client.post(choose, {"exam_id": exam.pk}).status_code, 200)
+        self.assertFalse(shared.invitations.exists())
+        self.assertEqual(self.client.get(reverse("exam_session")).status_code, 404)
+        self.chapter.assessment = regular
+        self.chapter.save(update_fields=["assessment"])
+        self.assertEqual(self.client.post(self.entry).status_code, 404)
+        self.assertEqual(self.client.post(choose, {"exam_id": regular.pk}).status_code, 302)
+        self.assertEqual(shared.invitations.get().exam_id, regular.pk)
+
     def test_retake_requires_a_personal_invitation(self):
         exam = self.import_exam()
         exam.published = True

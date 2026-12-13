@@ -85,7 +85,7 @@
 [data-exam-questions][hidden],[data-exam-reference][hidden]{display:none}
 </style>
 {% if attempt.invitation.exam.is_system_software_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
-<script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=7"></script>
+<script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=8"></script>
 {% endblock %}
 {% block content %}
 {% with assessment=attempt.invitation.exam.is_system_software_assessment %}
@@ -131,16 +131,16 @@
 <div class="exam-actions">{% if preview %}<p class="muted">Preview only. Your answers stay on this page.</p>{% endif %}
 {% if not preview %}
   <p data-submit-message class="error" role="alert" hidden></p>
-  <button type="submit" data-submit-open aria-controls="exam-submit-confirmation">Submit exam</button>
+  <button type="submit" data-submit-open aria-controls="exam-submit-confirmation">Submit {% if assessment %}assessment{% else %}exam{% endif %}</button>
   <div id="exam-submit-confirmation" data-submit-confirmation role="group" aria-labelledby="exam-submit-question" hidden>
-    <p id="exam-submit-question"><strong>Submit the exam?</strong> You cannot change your answers afterward.</p>
+    <p id="exam-submit-question"><strong>Submit the {% if assessment %}assessment{% else %}exam{% endif %}?</strong> You cannot change your answers afterward.</p>
     <div data-submit-missing hidden>
       <p id="exam-missing-list" aria-live="polite"></p>
       <a data-first-missing></a>
     </div>
     <div class="exam-submit-buttons">
       <button type="button" data-submit-cancel aria-describedby="exam-missing-list">Keep working</button>
-      <button type="submit" data-submit-confirm>Submit exam now</button>
+      <button type="submit" data-submit-confirm>Submit {% if assessment %}assessment{% else %}exam{% endif %} now</button>
     </div>
   </div>
 {% endif %}</div>{% if preview %}</div>{% else %}</form>{% endif %}

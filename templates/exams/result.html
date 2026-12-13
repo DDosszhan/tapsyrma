@@ -22,7 +22,7 @@
 
   <section class="portal-card result-summary" aria-labelledby="result-title">
     <div class="result-overview">
-      <h2 id="result-title">Exam result</h2>
+      <h2 id="result-title">{% if exam.is_system_software_assessment %}Assessment{% else %}Exam{% endif %} result</h2>
       {% if awaiting_release %}
         <p>Your answers were submitted. Results will appear after your teacher releases them.</p>
       {% elif attempt.status == "done" %}

@@ -183,7 +183,9 @@ class PortableSystemSoftwareTests(TestCase):
         exam = section.assessment
         exam.published = True
         exam.save(update_fields=["published"])
-        self.assertContains(self.client.get(learner_url), "For Unit 20, use the exam code from your teacher.")
+        page = self.client.get(learner_url)
+        self.assertContains(page, reverse("chapter_assessment", args=[self.course.pk, section.pk]))
+        self.assertNotContains(page, "use the exam code")
 
     def test_map_only_links_the_learners_own_attempt(self):
         self.import_chapter(apply=True)
@@ -204,9 +206,11 @@ class PortableSystemSoftwareTests(TestCase):
             )
             attempt = Attempt.objects.create(invitation=invitation)
             if student == other:
-                self.assertEqual(self.client.get(url).context["exam_entry"]["label"], "Enter code")
+                self.assertEqual(self.client.get(url).context["exam_entry"], {
+                    "label": "Start anytime", "url": reverse("chapter_assessment", args=[self.course.pk, section.pk]),
+                })
         self.assertEqual(self.client.get(url).context["exam_entry"], {
-            "label": "Resume exam", "url": reverse("exam_attempt", args=[attempt.pk]),
+            "label": "Resume", "url": reverse("exam_attempt", args=[attempt.pk]),
         })
         attempt.status = Attempt.Status.DONE
         attempt.score = 27
