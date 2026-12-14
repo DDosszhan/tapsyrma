@@ -159,6 +159,9 @@ class SectionAdmin(admin.ModelAdmin):
             "title": "Teacher sources",
             "section": section,
             "references": refs,
+            "adaptations": [row for row in source.metadata.get("source_register", [])
+                            if isinstance(row, dict) and row.get("final_used_by")]
+                           if source.metadata.get("manifest", {}).get("id") == "IG0478-C04" else [],
             "approved_papers": source.approved_paper_ids,
             "can_approve": self.has_change_permission(request, section),
             "objectives": source.metadata.get("objectives", []),

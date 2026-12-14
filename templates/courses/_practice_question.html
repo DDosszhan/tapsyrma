@@ -124,11 +124,13 @@
           <input type="hidden" name="revision" value="{{ question.revision }}">
           <input type="hidden" name="previous_answer_id" value="{{ answer.pk|default:'0' }}">
           {% include "courses/_question_inputs.html" %}
-          {% if current.lesson_type == 'practice' and question.metadata.portable_question.hint %}
+          {% if current.lesson_type == 'practice' or current.lesson_type == 'theory' and unit_design.coded %}
+            {% if question.metadata.portable_question.hint %}
             <details class="practice-explanation">
               <summary>Hint</summary>
               {{ question.metadata.portable_question.hint|linebreaks }}
             </details>
+            {% endif %}
           {% endif %}
           <button type="submit"{% if unit_design %} data-unit-submit="Submitting…"{% endif %}>Submit answer</button>
         </form>

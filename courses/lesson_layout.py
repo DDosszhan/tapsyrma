@@ -1,4 +1,4 @@
-"""Reading layout, in-lesson landmarks and adjacent units for System Software."""
+"""Reading layout, in-lesson landmarks and navigation for portable chapters."""
 
 import re
 
@@ -8,7 +8,10 @@ from .chapter_media import COMPONENT_DIGESTS
 from .models import PortableChapterSource
 
 
-CHAPTER_UNITS = frozenset(f"9618-5-u{position:02}" for position in range(1, 20))
+CODED_UNITS = frozenset(
+    f"{kind}{number:02}" for kind, count in (("L", 7), ("P", 7), ("M", 3)) for number in range(1, count + 1)
+)
+CHAPTER_UNITS = CODED_UNITS | frozenset(f"9618-5-u{position:02}" for position in range(1, 20))
 NOTE_HEADINGS = {
     "learning objective": "objectives",
     "learning objectives": "objectives",
@@ -22,20 +25,43 @@ NOTE_HEADINGS = {
     "original cambridge practice (optional)": "optional",
     "optional original cambridge practice": "optional",
 }
+NUMBERED_NOTES = {
+    **NOTE_HEADINGS,
+    "common misconceptions and exam focus": "mistakes",
+    "worked exam examples": "example",
+    "worked exam-style example (original)": "example",
+    "worked exam-style examples": "example",
+    "cambridge exam focus": "focus",
+    "cambridge examination focus": "focus",
+    "summary and key terminology": "summary",
+}
 
 
-def _reading_blocks(blocks, title):
+def _reading_blocks(blocks, title, *, coded=False):
     """Recognize the handoff's headings without changing the imported Markdown."""
     result = []
     note = None
+    diagrams = {}
     for block in blocks:
         kind = block["type"]
         text = block.get("text", "")
+        if coded and kind == "diagram" and block.get("asset") and block.get("diagram_url"):
+            diagrams[block["asset"]] = block
+        if coded and kind == "paragraph" and block.get("simulation_id"):
+            # Link back to the authorised diagrams without duplicating them or mounting a lab.
+            targets = []
+            for asset in block.get("fallback_assets", []):
+                if isinstance(asset, str) and asset in diagrams:
+                    diagram = diagrams[asset]
+                    diagram["anchor"] = f"diagram-{asset}"
+                    targets.append({"anchor": diagram["anchor"], "label": diagram["diagram_alt"]})
+            block["diagram_links"] = targets
         if kind == "heading":
             # The versioned H1 is already shown in the unit header.
             if block.get("level") == 1 and text == f"{title} — V2":
                 continue
-            variant = NOTE_HEADINGS.get(text.partition(":")[0].strip().casefold())
+            label = text.partition(":")[0].strip().casefold()
+            variant = NUMBERED_NOTES.get(re.sub(r"^\d+\.\s+", "", label)) if coded else NOTE_HEADINGS.get(label)
             if variant:
                 note = {"type": "reading_note", "variant": variant, "title": text,
                         "level": block.get("level"), "body": []}
@@ -87,7 +113,8 @@ def _outline(blocks):
 
 def unit_design(lesson, questions):
     if lesson.unit_id in CHAPTER_UNITS:
-        return {"count": len(questions), "points": sum(question.points for question in questions)}
+        return {"count": len(questions), "points": sum(question.points for question in questions),
+                "coded": lesson.unit_id in CODED_UNITS, "heading": lesson.title}
     return None
 
 
@@ -106,7 +133,12 @@ def lesson_layout(lesson, questions, blocks, remaining):
                 and str(params.get("fallback", "")).endswith(f"/{previous.get('asset')}.svg")):
             block["fallback"] = {"url": previous["diagram_url"], "alt": previous["diagram_alt"]}
     if design:
-        reading = _reading_blocks(blocks, lesson.title)
+        # Some handoffs add a useful subtitle or acronym only in the Markdown H1.
+        if (design["coded"] and blocks and blocks[0].get("type") == "heading"
+                and blocks[0].get("level") == 1 and blocks[0].get("text")):
+            design["heading"] = blocks[0]["text"]
+            blocks = blocks[1:]
+        reading = _reading_blocks(blocks, lesson.title, coded=design["coded"])
         context["display_blocks"] = reading
         context["outline"] = _outline(reading)
         debugger = next((block for block in reading if block.get("name") == "ide_debugger"), None)
@@ -131,7 +163,7 @@ def chapter_navigation(section, lessons, current=None, *, preview=False):
             lesson.unit_url = reverse("admin:courses_lesson_preview", args=[lesson.pk])
         else:
             lesson.unit_url = reverse("lesson_detail", args=[section.course_id, section.pk, lesson.pk])
-    context = {"chapter_design": True}
+    context = {"chapter_design": True, "coded_units": any(lesson.unit_id in CODED_UNITS for lesson in lessons)}
     if current:
         index = lessons.index(current)
         if index:

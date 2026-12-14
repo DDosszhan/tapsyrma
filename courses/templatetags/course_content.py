@@ -6,7 +6,17 @@ from django.utils.html import escape, format_html, format_html_join
 
 
 register = template.Library()
-_INLINE_MARKDOWN = re.compile(r"(\*\*[^*\n]+\*\*|`[^`\n]+`)")
+_INLINE_MARKDOWN = re.compile(r"(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<!\w)\*(?!\s)[^*\n]+(?<!\s)\*(?!\w))")
+
+
+@register.filter
+def unit_number(unit):
+    """Match the short references in lessons, falling back to the chapter's sequence."""
+    if isinstance(unit, dict):
+        code, position = unit.get("id"), unit.get("position", "")
+    else:
+        code, position = unit.unit_id, f"{unit.position:02}"
+    return code if isinstance(code, str) and re.fullmatch(r"[LPMA]\d{2}", code) else position
 
 
 @register.filter
@@ -17,6 +27,8 @@ def portable_inline(value):
             return format_html("<strong>{}</strong>", escape(token[2:-2]))
         if token.startswith("`") and token.endswith("`") and len(token) > 2:
             return format_html("<code>{}</code>", escape(token[1:-1]))
+        if token.startswith("*") and token.endswith("*") and len(token) > 2:
+            return format_html("<em>{}</em>", escape(token[1:-1]))
         return escape(token)
 
     return format_html_join("", "{}", ((render_token(token),) for token in _INLINE_MARKDOWN.split(str(value))))

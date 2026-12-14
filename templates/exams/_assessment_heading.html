@@ -1,8 +1,9 @@
+{% load course_content %}
 {% include "courses/unit/icons.html" %}
 <header class="exam-heading unit-header">
   <div class="unit-identity">
     <span class="unit-type">{% include "courses/unit/icon.html" with name="focus" %} Assessment</span>
-    <span>Unit {{ exam.portable_data.position }}</span>
+    <span>Unit {{ exam.portable_data|unit_number }}</span>
   </div>
   <h1>{{ exam.title }}</h1>
   {% if result %}

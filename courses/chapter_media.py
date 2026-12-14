@@ -8,7 +8,7 @@ from xml.etree import ElementTree
 
 
 SVG_NAMESPACE = "{http://www.w3.org/2000/svg}"
-SVG_TAGS = frozenset({"svg", "g", "rect", "path", "circle", "text", "title", "defs", "marker"})
+SVG_TAGS = frozenset({"svg", "g", "rect", "path", "circle", "text", "title", "desc", "defs", "marker"})
 SVG_LENGTH = re.compile(r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)%?")
 SVG_ID = re.compile(r"[a-zA-Z][a-zA-Z0-9_-]{0,79}")
 SVG_ATTRIBUTES = {
@@ -20,7 +20,9 @@ SVG_ATTRIBUTES = {
     "font-weight": re.compile(r"(?:[1-9]00|normal|bold)"),
     "d": re.compile(r"[MLHVCSQTAZmlhvcsqtaz\s,0-9.eE+-]+"),
     "role": re.compile(r"img"),
-    "orient": re.compile(r"auto"),
+    "aria-labelledby": re.compile(r"title desc"),
+    "orient": re.compile(r"auto(?:-start-reverse)?"),
+    "markerUnits": re.compile(r"userSpaceOnUse"),
     "id": SVG_ID,
     "marker-end": re.compile(r"url\(#([a-zA-Z][a-zA-Z0-9_-]{0,79})\)"),
     "{http://www.w3.org/XML/1998/namespace}space": re.compile(r"(?:preserve|default)"),

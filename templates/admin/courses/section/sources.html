@@ -2,6 +2,21 @@
 
 {% block content %}
 <p><a href="{% url 'admin:courses_section_change' section.pk %}">Back to chapter</a></p>
+{% if adaptations %}
+<h2>Adapted questions ({{ adaptations|length }})</h2>
+<p>These links are for teachers only. Each row connects an original question with its adaptation in the chapter.</p>
+<table>
+  <thead><tr><th>Chapter question</th><th>Original source</th><th>Teacher links</th></tr></thead>
+  <tbody>
+    {% for row in adaptations|dictsort:"final_used_by" %}
+      <tr><td>{{ row.final_used_by }}</td><td>{{ row.source_id }}</td>
+        <td><a href="{{ row.qp_url }}" rel="noopener noreferrer" referrerpolicy="no-referrer">Question paper</a>
+          · <a href="{{ row.ms_url }}" rel="noopener noreferrer" referrerpolicy="no-referrer">Mark scheme</a></td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
 <h2>Optional original paper references</h2>
 <p>Approve a link only after reviewing the original paper and permission to share it. Students can open approved question papers in a published lesson. Mark schemes stay private.</p>
 {% for unit_title, items in references %}
@@ -28,6 +43,7 @@
     {% endfor %}
   </ul>
 {% endfor %}
+{% endif %}
 <details>
   <summary>Learning objectives ({{ objectives|length }})</summary>
   <dl>

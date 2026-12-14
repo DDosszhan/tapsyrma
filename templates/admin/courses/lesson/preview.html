@@ -1,5 +1,6 @@
 {% extends "courses/base.html" %}
 {% load course_content course_assets %}
+{% block title %}Preview · {{ lesson.title }}{% endblock %}
 {% block course_scripts %}
   {% if lesson.content_blocks %}
     <script src="{% course_asset 'courses/simulations.js' %}" defer></script>
@@ -29,7 +30,7 @@
   <p class="muted">Lesson content has not been added yet.</p>
   {% endif %}
   {% if can_preview_questions and remaining_questions %}<div class="lesson-practice">
-    <h2>Practice</h2>
+    <h2>{% if current.lesson_type == 'mastery' %}Mastery practice{% else %}Practice{% endif %}</h2>
     {% if progress_in_remaining %}{% include "courses/unit/progress.html" %}{% endif %}
     {% for question in remaining_questions %}
       {% include "admin/courses/lesson/_preview_question.html" %}

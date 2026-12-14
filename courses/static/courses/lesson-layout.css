@@ -180,6 +180,10 @@
 }
 .unit-facts { gap: 22px; color: var(--muted); font-size: .91rem; font-weight: 500; }
 .unit-facts span { gap: 7px; }
+.unit-facts a { color: var(--accent); text-underline-offset: 3px; }
+.unit-diagram-links { display: flex; flex-wrap: wrap; gap: 0 18px; margin: -8px 0 16px; }
+.unit-diagram-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: .94rem; }
+.unit-page .lesson-diagram[id] { scroll-margin-top: 64px; }
 .unit-emblem { width: 115%; margin-left: -5%; grid-area: 1/2/4; color: var(--accent); }
 .unit-page .lesson-content {
   max-width: none;

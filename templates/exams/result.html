@@ -2,15 +2,15 @@
 {% load static exam_tags %}
 {% block title %}{{ exam.title }} result{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'exams/result.css' %}">
-  {% if exam.is_system_software_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
+  {% if exam.is_chapter_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
   {% if items and not awaiting_release %}{% include "questions/_report_dialog.html" %}{% endif %}
 {% endblock %}
-{% block page_class %}result-page{% if exam.is_system_software_assessment %} unit-page unit-assessment{% endif %}{% endblock %}
+{% block page_class %}result-page{% if exam.is_chapter_assessment %} unit-page unit-assessment{% endif %}{% endblock %}
 
 {% block main %}
 <main class="portal-content">
   {% if chapter %}<a class="chapter-return" href="{% url 'section_detail' chapter.course_id chapter.pk %}">← Back to {{ chapter.title }}</a>{% endif %}
-  {% if exam.is_system_software_assessment %}
+  {% if exam.is_chapter_assessment %}
     {% include "exams/_assessment_heading.html" with result=True %}
   {% else %}
   <header class="result-heading">
@@ -23,7 +23,7 @@
 
   <section class="portal-card result-summary" aria-labelledby="result-title">
     <div class="result-overview">
-      <h2 id="result-title">{% if exam.is_system_software_assessment %}Assessment{% else %}Exam{% endif %} result</h2>
+      <h2 id="result-title">{% if exam.is_chapter_assessment %}Assessment{% else %}Exam{% endif %} result</h2>
       {% if awaiting_release %}
         <p>Your answers were submitted. Results will appear after your teacher releases them.</p>
       {% elif attempt.status == "done" %}
@@ -156,7 +156,7 @@
                 <h3>Correct answers</h3>
                 <ul>{% for label, value in item.correct_rows %}<li>{{ label }}: {{ value }}</li>{% endfor %}</ul>
               {% endif %}
-              {% if item.question.subtopic_explanation or not exam.is_system_software_assessment %}
+              {% if item.question.subtopic_explanation or not exam.is_chapter_assessment %}
                 <details><summary>Subtopic explanation: {{ item.question.subtopic }}</summary><p>{{ item.question.subtopic_explanation|linebreaksbr }}</p></details>
               {% endif %}
               <details><summary>Answer explanation</summary><p>{{ item.question.answer_explanation|linebreaksbr }}</p><p><strong>Model answer:</strong> {{ item.display_model_answer|linebreaksbr }}</p></details>

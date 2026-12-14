@@ -97,7 +97,8 @@ def validate_marking_model(model, rubric, points):
     if type(model.get("overall_cap")) is not int or model["overall_cap"] != points:
         raise ValueError("The overall cap must equal the question mark.")
     if kind == "category_caps":
-        if set(model) - {"type", "overall_cap", "groups", "dependencies", "accepted_alternative_pairs"}:
+        if set(model) - {"type", "overall_cap", "groups", "dependencies", "accepted_alternative_pairs",
+                         "dependency_basis", "single_side_cap"}:
             raise ValueError("Unknown category marking options.")
         groups = model.get("groups")
         group_ids = _marking_groups(groups, rubric)
@@ -105,6 +106,16 @@ def validate_marking_model(model, rubric, points):
             raise ValueError("The category caps must permit a full mark.")
         _validate_dependencies(model.get("dependencies", []), len(rubric))
         _validate_alternatives(model.get("accepted_alternative_pairs", {}), group_ids)
+        if model.get("dependency_basis", "awarded") not in ("awarded", "evidence"):
+            raise ValueError("Dependencies must use either awarded marks or qualifying evidence.")
+        if "single_side_cap" in model:
+            limit = model["single_side_cap"]
+            if (not isinstance(limit, dict) or set(limit) != {"sides", "cap"}
+                    or type(limit["cap"]) is not int or not 0 < limit["cap"] < points
+                    or not isinstance(limit["sides"], list) or len(limit["sides"]) != len(rubric)
+                    or any(not isinstance(side, str) or not side.strip() for side in limit["sides"])
+                    or len(set(limit["sides"]) - {"shared"}) != 2):
+                raise ValueError("A one-sided comparison cap requires two sides and one label per criterion.")
     else:
         if set(model) - {"type", "overall_cap", "routes", "route_selection"}:
             raise ValueError("Unknown route marking options.")
@@ -136,6 +147,18 @@ def _apply_category_caps(model, scores, points):
     group_by_criterion = {index: group["id"] for group in model["groups"] for index in group["criterion_indexes"]}
     remaining_by_group = {group["id"]: group["cap"] for group in model["groups"]}
     dependencies = {row["criterion_index"]: row["requires"] for row in model.get("dependencies", [])}
+    if model.get("dependency_basis") == "evidence":
+        # A demonstrated name can support its corresponding explanation even
+        # after the name category has reached its cap. Follow chains in order.
+        for index in range(len(scores)):
+            if any(not scores[required] for required in dependencies.get(index, [])):
+                scores[index] = 0
+        dependencies = {}
+    if "single_side_cap" in model:
+        limit = model["single_side_cap"]
+        sides = {label for label, score in zip(limit["sides"], scores) if score}
+        if len(sides) == 1 and "shared" not in sides:
+            points = min(points, limit["cap"])
     earned = []
     for index, score in enumerate(scores):
         group = group_by_criterion[index]

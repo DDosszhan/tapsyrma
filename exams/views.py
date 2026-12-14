@@ -68,8 +68,7 @@ def _latest_work(student):
 def _open_assessments(student):
     return Section.objects.filter(
         parent__isnull=True, published=True, course__published=True, course__grade=student.grade,
-        assessment__published=True, assessment__grade=student.grade, assessment__mode=Exam.Mode.FIXED,
-        assessment__portable_data__id=Exam.SYSTEM_SOFTWARE_UNIT_ID,
+        assessment__published=True, assessment__grade=student.grade, assessment__in=Exam.chapter_assessments(),
     )
 
 
@@ -189,7 +188,7 @@ def _questions(attempt):
 
 
 def _assessment_chapter(invitation):
-    if invitation.exam.is_system_software_assessment:
+    if invitation.exam.is_chapter_assessment:
         return Section.objects.filter(
             assessment=invitation.exam, parent__isnull=True, published=True,
             course__published=True, course__grade=invitation.student.grade,
@@ -338,6 +337,12 @@ def session(request):
     attempt = Attempt.objects.filter(invitation=invitation).first()
     if attempt:
         return _show_attempt(request, attempt, scoped=False)
+    if invitation.exam.is_chapter_assessment and invitation.exam.portable_data.get("attempt_policy") == "one_attempt":
+        # A personal invitation must not bypass chapter publication or create a second timer.
+        chapter = _open_assessments(invitation.student).filter(assessment=invitation.exam).only("course_id").first()
+        if not chapter:
+            return _render_home(request, EXAM_CLOSED_MESSAGE)
+        return redirect("chapter_assessment", course_id=chapter.course_id, section_id=chapter.pk)
     ready = {"invitation": invitation, "exam": invitation.exam, "student": invitation.student,
              "chapter": _assessment_chapter(invitation)}
     if request.method == "POST":

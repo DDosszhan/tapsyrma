@@ -18,7 +18,7 @@ from .chapter_media import ASSET_ID, sanitize_svg
 from .chapter_progress import prepare_chapter_progress, study_status
 from .jobs import check_answer
 from .lesson_layout import CHAPTER_UNITS, chapter_navigation, lesson_layout, unit_design
-from .mastery import MASTERY_THRESHOLD, first_pass_submitted, unit_mastery
+from .mastery import MASTERY_THRESHOLD, first_pass_submitted, mark_prerequisites, unit_mastery
 from .models import Course, Lesson, LessonAnswer, LessonProgress, LessonQuestion, Section
 from .practice import prepare_structured_controls, prepare_structured_result, read_lesson_answer
 from .templatetags.course_content import DIAGRAMS
@@ -154,8 +154,12 @@ def course_detail(request, course_id):
                                             lesson__section__published=True, lesson__section__parent__isnull=True,
                                             lesson__unit_id__in=CHAPTER_UNITS)
               .select_related("lesson").only("lesson__title", "lesson__section_id", "lesson__position",
-                                              "lesson__lesson_type", "completed_at")
+                                              "lesson__unit_id", "lesson__lesson_type", "lesson__prerequisites", "completed_at")
               .order_by(Coalesce("last_opened_at", "opened_at").desc(), "-pk").first())
+    if recent:
+        mark_prerequisites(student, [recent.lesson])
+        if getattr(recent.lesson, "missing_prerequisites", None):
+            recent = None
     if recent:
         recent.lesson.is_opened = True
         recent.lesson.is_completed = recent.completed_at is not None
@@ -169,7 +173,7 @@ def _assessment_entry(student, section, exam):
     attempt = (Attempt.objects.filter(invitation__student=student, invitation__exam=exam)
                .only("status", "deadline_at").order_by("-started_at", "-pk").first())
     if not attempt:
-        if exam.is_system_software_assessment:
+        if exam.is_chapter_assessment:
             return {"url": reverse("chapter_assessment", args=[section.course_id, section.pk]),
                     "label": "Start anytime"}
         return {"url": reverse("enter") + "#exam-heading", "label": "Enter code"}
@@ -194,10 +198,11 @@ def section_detail(request, course_id, section_id, lesson_id=None):
     ))
     for topic in subsections:
         topic.remaining_count = topic.lesson_count - topic.opened_count
-    lessons = list(section.lessons.defer("content", "content_blocks", "objective_ids", "prerequisites"))
+    lessons = list(section.lessons.defer("content", "content_blocks", "objective_ids"))
+    mark_prerequisites(student, lessons)
     current = next((lesson for lesson in lessons if lesson.pk == lesson_id), None)
     if lesson_id is not None:
-        if current is None:
+        if current is None or getattr(current, "missing_prerequisites", None):
             raise Http404
         if current.unit_id in CHAPTER_UNITS:
             visited_at = timezone.now()
@@ -218,7 +223,8 @@ def section_detail(request, course_id, section_id, lesson_id=None):
     opened_count = sum(lesson.is_opened for lesson in lessons) + sum(topic.opened_count for topic in subsections)
     completed_count = sum(lesson.is_completed for lesson in lessons) + sum(topic.completed_count for topic in subsections)
     lesson_total = len(lessons) + sum(topic.lesson_count for topic in subsections)
-    assessment = section.assessment if section.assessment_id and section.assessment.published else None
+    assessment = (section.assessment if section.assessment_id and section.assessment.published
+                  and section.assessment.grade == student.grade else None)
     questions, mastery = _practice_state(student, current) if current else ([], None)
     layout = _display_blocks(current, questions) if current else {}
     navigation = chapter_navigation(section, lessons, current)
@@ -231,7 +237,8 @@ def section_detail(request, course_id, section_id, lesson_id=None):
             template = "courses/unit/map.html"
             latest = max(progress.values(), key=lambda row: (row.last_opened_at or row.opened_at, row.pk), default=None)
             navigation["resume_lesson"] = next(
-                (lesson for lesson in lessons if latest and latest.lesson_id == lesson.pk), None,
+                (lesson for lesson in lessons if latest and latest.lesson_id == lesson.pk
+                 and not getattr(lesson, "missing_prerequisites", None)), None,
             )
     return render(request, template, {"course": section.course, "section": section, **navigation,
         "subsections": subsections, "lessons": lessons, "assessment": assessment,
@@ -279,6 +286,7 @@ def _practice_state(student, lesson):
     # feedback only when this rendered page also has all the students' submissions.
     hold_feedback = mastery is not None and (
         not mastery.first_pass_submitted or not all(question.latest_answer_id for question in questions)
+        or (bool(lesson.prerequisites) and mastery.first_points is None)
     )
     answers = LessonAnswer.objects.in_bulk([question.latest_answer_id for question in questions if question.latest_answer_id])
     for question in questions:
@@ -309,7 +317,8 @@ def _practice_state(student, lesson):
             question.latest_answer_display = (question.options[int(answer.answer) - 1]
                                               if question.kind == LessonQuestion.Kind.MCQ
                                               and answer.answer in ("1", "2", "3", "4") else answer.answer)
-        question.practice_pending = not hold_feedback and (
+        poll_first_pass = mastery and mastery.first_pass_submitted and bool(lesson.prerequisites)
+        question.practice_pending = (not hold_feedback or poll_first_pass) and (
             answer.status in (LessonAnswer.Status.PENDING, LessonAnswer.Status.GRADING)
             # The original submission may still be grading behind a scored retry.
             or (mastery is not None and question.pk in mastery.pending_first_ids)
@@ -326,10 +335,17 @@ def lesson_practice(request, course_id, section_id, lesson_id):
     return _practice_fragment(request, course_id, section_id, lesson_id)
 
 
+def _require_prerequisites(student, lesson):
+    mark_prerequisites(student, [lesson])
+    if getattr(lesson, "missing_prerequisites", None):
+        raise Http404
+
+
 def _practice_fragment(request, course_id, section_id, lesson_id):
     student = _student(request)
     section = _visible_section(student, course_id, section_id)
     lesson = get_object_or_404(section.lessons, pk=lesson_id)
+    _require_prerequisites(student, lesson)
     questions, mastery = _practice_state(student, lesson)
     completed = LessonProgress.objects.filter(student=student, lesson=lesson, completed_at__isnull=False).exists()
     states = [q.latest_answer.status if q.latest_answer else None for q in questions]
@@ -344,10 +360,20 @@ def _practice_fragment(request, course_id, section_id, lesson_id):
 
 def _question_for_student(student, course_id, section_id, lesson_id, question_id):
     visible_questions = LessonQuestion.objects.filter(Section.publication_filter("lesson__section__"))
-    return get_object_or_404(visible_questions,
-                             pk=question_id, lesson_id=lesson_id, lesson__section_id=section_id,
-                             lesson__section__course_id=course_id, lesson__section__course__published=True,
-                             lesson__section__course__grade=student.grade, active=True)
+    question = get_object_or_404(visible_questions.select_related("lesson"),
+                                 pk=question_id, lesson_id=lesson_id, lesson__section_id=section_id,
+                                 lesson__section__course_id=course_id, lesson__section__course__published=True,
+                                 lesson__section__course__grade=student.grade, active=True)
+    _require_prerequisites(student, question.lesson)
+    return question
+
+
+def _feedback_available(student, lesson):
+    if lesson.lesson_type != Lesson.Type.MASTERY:
+        return True
+    if lesson.prerequisites:
+        return unit_mastery(student, lesson).first_points is not None
+    return first_pass_submitted(student, lesson)
 
 
 def _lesson_response(request, course_id, section_id, lesson_id, question_id=None, *, error=None, conflict=False):
@@ -387,11 +413,9 @@ def submit_lesson_answer(request, course_id, section_id, lesson_id, question_id)
             return _lesson_response(request, course_id, section_id, lesson_id, question_id,
                                     error="An answer was already submitted. Check the latest answer before trying again.",
                                     conflict=True)
-        if latest and question.lesson.lesson_type == Lesson.Type.MASTERY and not first_pass_submitted(
-            student, question.lesson,
-        ):
+        if latest and not _feedback_available(student, question.lesson):
             return _lesson_response(request, course_id, section_id, lesson_id, question_id,
-                                    error="Submit an answer to every question before trying again.", conflict=True)
+                                    error="Finish the first pass and wait for grading before trying again.", conflict=True)
         LessonProgress.objects.get_or_create(student=student, lesson_id=lesson_id)
         inline = question.kind != LessonQuestion.Kind.OPEN
         answer = LessonAnswer.objects.create(
@@ -413,8 +437,7 @@ def request_lesson_explanation(request, course_id, section_id, lesson_id, questi
     student = _student(request)
     question = _question_for_student(student, course_id, section_id, lesson_id, question_id)
     get_object_or_404(LessonAnswer, pk=answer_id, student=student, question=question)
-    if question.is_structured or (question.lesson.lesson_type == Lesson.Type.MASTERY
-                                  and not first_pass_submitted(student, question.lesson)):
+    if question.is_structured or not _feedback_available(student, question.lesson):
         return _lesson_response(request, course_id, section_id, lesson_id, question_id)
     LessonAnswer.objects.filter(pk=answer_id, student=student, question=question,
                                 question_revision=question.revision, status=LessonAnswer.Status.INCORRECT,

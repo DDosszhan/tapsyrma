@@ -101,12 +101,13 @@ def _safe_https(value):
 
 
 class _PackageFiles:
-    def __init__(self, archive):
+    def __init__(self, archive, *, root="", file_limit=FILE_LIMIT):
         self.archive = archive
+        self.root = root
         self.names = set()
         folded_names = set()
         entries = archive.infolist()
-        _require(len(entries) <= FILE_LIMIT, "ZIP", "too many members")
+        _require(len(entries) <= file_limit, "ZIP", "too many members")
         _require(sum(entry.file_size for entry in entries) <= ARCHIVE_LIMIT, "ZIP", "unpacked size exceeds limit")
         for entry in entries:
             name = entry.filename.rstrip("/")
@@ -124,12 +125,13 @@ class _PackageFiles:
             _require(entry.file_size <= MEMBER_LIMIT, name, "member size exceeds limit")
             folded_names.add(name.casefold())
             if not entry.is_dir():
-                self.names.add(name)
+                _require(name.startswith(root), name, "member outside the package root")
+                self.names.add(name[len(root):])
 
     def read(self, name):
         _require(name in self.names, name, "missing member")
         try:
-            with self.archive.open(name) as stream:
+            with self.archive.open(self.root + name) as stream:
                 data = stream.read(MEMBER_LIMIT + 1)
         except (BadZipFile, RuntimeError, OSError) as exc:
             raise CommandError(f"{name}: cannot read archive member") from exc
@@ -213,13 +215,18 @@ def _question_records(files, directory, objectives, source_ids, unit, seen):
 
 
 def read_portable_archive(path):
+    return read_chapter_zip(path, _read_package)
+
+
+def read_chapter_zip(path, reader, *, root="", file_limit=FILE_LIMIT):
     archive_path = Path(path)
     try:
         with archive_path.open("rb") as handle:
             payload = handle.read(ARCHIVE_LIMIT + 1)
             _require(len(payload) <= ARCHIVE_LIMIT, "ZIP", "archive exceeds size limit")
             with ZipFile(BytesIO(payload)) as archive:
-                return _read_package(_PackageFiles(archive), hashlib.sha256(payload).hexdigest())
+                files = _PackageFiles(archive, root=root, file_limit=file_limit)
+                return reader(files, hashlib.sha256(payload).hexdigest())
     except (OSError, BadZipFile) as exc:
         raise CommandError("Cannot open the portable chapter ZIP.") from exc
 
@@ -378,9 +385,11 @@ def lesson_question(question, key, position, revision):
                  and all(value in options for value in answer.values()), identifier, "invalid matching answer key")
         indexes = [options.index(answer[item]) for item in items]
         interaction = {"left": items, "answers": indexes}
-        if len(set(indexes)) != len(indexes):
+        if question.get("repeatable_matching") or len(set(indexes)) != len(indexes):
             interaction["scoring_rule"] = "reusable_per_match"
         options_and_keys = {"structured_options": options, "interaction": interaction}
+    elif kind == "cloze":
+        options_and_keys = {"interaction": {"answers": answer}}
     elif kind == "ordering":
         _require(isinstance(answer, list) and all(value in options for value in answer),
                  identifier, "invalid ordering answer key")
@@ -418,6 +427,9 @@ def lesson_question(question, key, position, revision):
 
 def lesson_blocks(unit):
     blocks = list(unit.blocks)
+    # Some packages place checks directly beside their worked examples.
+    if any(block["type"] == "question_group" for block in blocks):
+        return blocks
     default_title = {"learn": "Quick check", "practice": "Practice"}.get(unit.metadata["type"], "Mastery questions")
     question_blocks = [
         {"type": "question_group", "title": title, "question_ids": [question["id"] for question in questions]}
@@ -441,7 +453,8 @@ def portable_lessons(package):
         lesson = Lesson(
             position=fields["position"], unit_id=fields["id"], title=fields["title"],
             lesson_type=Lesson.Type.THEORY if fields["type"] == "learn" else fields["type"],
-            estimated_minutes=0, objective_ids=fields["objective_ids"], content=unit.content,
+            estimated_minutes=fields.get("study_minutes", 0), objective_ids=fields["objective_ids"],
+            prerequisites=fields.get("required_units", []), content=unit.content,
             content_blocks=lesson_blocks(unit),
         )
         try:

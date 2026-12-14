@@ -9,6 +9,8 @@ from django.db import models
 
 class Exam(models.Model):
     SYSTEM_SOFTWARE_UNIT_ID = "9618-5-u20"
+    IGCSE_SOFTWARE_CHAPTER_ID = "IG0478-C04"
+    IGCSE_SOFTWARE_UNIT_ID = "A01"
 
     class Mode(models.TextChoices):
         GENERATED = "generated", "Different generated questions for each student"
@@ -66,14 +68,29 @@ class Exam(models.Model):
         return self.portable_data.get("feedback_policy") == "after_teacher_release" and not self.answers_released
 
     @property
-    def is_system_software_assessment(self):
-        return self.mode == self.Mode.FIXED and self.portable_data.get("id") == self.SYSTEM_SOFTWARE_UNIT_ID
+    def is_chapter_assessment(self):
+        unit_id = self.portable_data.get("id")
+        return self.mode == self.Mode.FIXED and (
+            unit_id == self.SYSTEM_SOFTWARE_UNIT_ID or (
+                unit_id == self.IGCSE_SOFTWARE_UNIT_ID
+                and self.portable_data.get("chapter_id") == self.IGCSE_SOFTWARE_CHAPTER_ID
+            )
+        )
+
+    @classmethod
+    def chapter_assessments(cls):
+        # A01 is only unique within its chapter. Keep the query in sync with is_chapter_assessment.
+        return cls.objects.filter(
+            models.Q(portable_data__id=cls.SYSTEM_SOFTWARE_UNIT_ID)
+            | models.Q(portable_data__id=cls.IGCSE_SOFTWARE_UNIT_ID,
+                       portable_data__chapter_id=cls.IGCSE_SOFTWARE_CHAPTER_ID),
+            mode=cls.Mode.FIXED,
+        )
 
     @classmethod
     def published_for_codes(cls):
         # Most exams lack a JSON id. Negating that lookup directly can discard SQL NULLs too.
-        chapter_ids = cls.objects.filter(mode=cls.Mode.FIXED, portable_data__id=cls.SYSTEM_SOFTWARE_UNIT_ID)
-        return cls.objects.filter(published=True).exclude(pk__in=chapter_ids.values("pk"))
+        return cls.objects.filter(published=True).exclude(pk__in=cls.chapter_assessments().values("pk"))
 
     def clean(self):
         errors = {}

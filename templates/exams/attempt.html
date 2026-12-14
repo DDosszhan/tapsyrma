@@ -1,6 +1,6 @@
 {% extends "exams/base.html" %}{% load question_tags static %}
-{% block page_title %}{% if attempt.invitation.exam.is_system_software_assessment %}{{ attempt.invitation.exam.title }} · {% endif %}{% endblock %}
-{% block body_attributes %}{% if attempt.invitation.exam.is_system_software_assessment %} class="unit-page unit-assessment"{% endif %}{% endblock %}
+{% block page_title %}{% if attempt.invitation.exam.is_chapter_assessment %}{{ attempt.invitation.exam.title }} · {% endif %}{% endblock %}
+{% block body_attributes %}{% if attempt.invitation.exam.is_chapter_assessment %} class="unit-page unit-assessment"{% endif %}{% endblock %}
 {% block main_class %}exam-page{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'questions/widgets.css' %}"><style id="exam-attempt-style">
 .exam-heading{margin-bottom:22px}.exam-heading h1{margin:0 0 8px}.exam-heading p{margin:0}
@@ -84,12 +84,12 @@
 @media(max-width:600px){.exam-toolbar .exam-timer{font-size:.95rem}.exam-reference summary{font-size:.9rem;padding:8px}}
 [data-exam-questions][hidden],[data-exam-reference][hidden]{display:none}
 </style>
-{% if attempt.invitation.exam.is_system_software_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
+{% if attempt.invitation.exam.is_chapter_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
 {% if not preview %}{% include "questions/_report_dialog.html" %}{% endif %}
 <script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=8"></script>
 {% endblock %}
 {% block content %}
-{% with assessment=attempt.invitation.exam.is_system_software_assessment %}
+{% with assessment=attempt.invitation.exam.is_chapter_assessment %}
 <div data-exam-shell>
 {% if not preview %}{% include "exams/fullscreen_gate.html" %}{% endif %}
 <div data-exam-content data-preview="{{ preview|yesno:'true,false' }}">

@@ -1,4 +1,5 @@
 {% extends "courses/base.html" %}
+{% load course_content %}
 {% block title %}{{ section.title }} · Chapter map{% endblock %}
 {% block content %}
 <div class="course-breadcrumb">
@@ -27,7 +28,7 @@
       {% with target=resume_lesson|default:lessons.0 %}
         <a class="map-continue" data-continue-unit="{{ target.position }}" href="{{ target.unit_url }}{{ target.resume_anchor }}">
           {% if target.resume_anchor == '#unit-result' %}Check progress{% elif resume_lesson %}Continue learning{% else %}Start learning{% endif %} {% include "courses/unit/icon.html" with name="chevron" %}
-          <small>Unit {{ target.position|stringformat:"02d" }} · {{ target.title }}</small>
+          <small>Unit {{ target|unit_number }} · {{ target.title }}</small>
         </a>
       {% endwith %}
       {% endif %}

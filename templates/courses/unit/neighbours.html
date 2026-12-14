@@ -1,16 +1,25 @@
+{% load course_content %}
 <nav class="unit-neighbours" aria-label="Previous and next units">
-  {% if previous_unit %}
+  {% if previous_unit.missing_prerequisites and not preview %}
+    <a class="unit-previous" href="{% url 'section_detail' course.pk section.pk %}#unit-{{ previous_unit.unit_id }}">
+      <span>← Chapter map</span>{{ previous_unit|unit_number }} · Check prerequisites
+    </a>
+  {% elif previous_unit %}
     <a class="unit-previous" href="{{ previous_unit.unit_url }}" rel="prev">
-      <span>← Unit {{ previous_unit.position|stringformat:"02d" }}</span>{{ previous_unit.title }}
+      <span>← Unit {{ previous_unit|unit_number }}</span>{{ previous_unit.title }}
     </a>
   {% endif %}
-  {% if next_unit %}
+  {% if next_unit.missing_prerequisites and not preview %}
+    <a class="unit-next" href="{% url 'section_detail' course.pk section.pk %}#unit-{{ next_unit.unit_id }}">
+      <span>Chapter map →</span>{{ next_unit|unit_number }} · Check prerequisites
+    </a>
+  {% elif next_unit %}
     <a class="unit-next" href="{{ next_unit.unit_url }}" rel="next">
-      <span>Unit {{ next_unit.position|stringformat:"02d" }} →</span>{{ next_unit.title }}
+      <span>Unit {{ next_unit|unit_number }} →</span>{{ next_unit.title }}
     </a>
   {% elif assessment %}
     <a class="unit-next" href="{% if preview %}{% url 'exam_preview' assessment.pk %}{% else %}{{ exam_entry.url }}{% endif %}">
-      <span>Unit {{ assessment.portable_data.position }} →</span>{{ assessment.title }}
+      <span>Unit {{ assessment.portable_data|unit_number }} →</span>{{ assessment.title }}
     </a>
   {% else %}
     <a class="unit-next" href="{% if preview %}{% url 'admin:courses_section_preview' section.pk %}{% else %}{% url 'section_detail' course.pk section.pk %}{% endif %}">

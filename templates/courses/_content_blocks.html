@@ -29,6 +29,11 @@
             {% if block.level == 3 %}<h4>{{ block.text }}</h4>{% else %}<h3{% if block.anchor %} id="{{ block.anchor }}"{% endif %}>{{ block.text }}</h3>{% endif %}
           {% elif block.type == 'paragraph' %}
             <p>{% if block.portable %}{{ block.text|portable_inline|linebreaksbr }}{% else %}{{ block.text|linebreaksbr }}{% endif %}</p>
+            {% if block.diagram_links %}
+              <div class="unit-diagram-links">
+                {% for link in block.diagram_links %}<a href="#{{ link.anchor }}">↑ {{ link.label }}</a>{% endfor %}
+              </div>
+            {% endif %}
             {% if block.jump_to_checks and questions %}<a class="reading-jump" href="#unit-progress">Go to quick checks ↓</a>{% endif %}
           {% elif block.type == 'list' %}
             {% if block.ordered %}<ol start="{{ block.start }}">{% for item in block.items %}<li>{{ item|portable_inline }}</li>{% endfor %}</ol>
@@ -37,7 +42,7 @@
           {% elif block.type == 'image' or block.type == 'diagram' %}
             {% if block.diagram_url %}
               {% if unit_design %}
-                <figure class="lesson-diagram">
+                <figure class="lesson-diagram"{% if block.anchor %} id="{{ block.anchor }}"{% endif %}>
                   <a class="unit-figure" href="{{ block.diagram_url }}" target="_blank" rel="noopener" aria-label="Enlarge diagram — {{ block.diagram_alt }}">
                     <img src="{{ block.diagram_url }}" alt="{{ block.diagram_alt }}" loading="lazy">
                     <span class="unit-expand">{% include "courses/unit/icon.html" with name="expand" %}</span>
@@ -59,7 +64,7 @@
           {% elif block.type == 'summary' %}<section class="content-summary"><h3>Key points</h3><ul>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ul></section>
           {% elif block.type == 'quick_check' or block.type == 'question_group' %}
             {% if block.questions %}
-              <section class="{% if block.type == 'quick_check' %}content-check{% else %}lesson-practice{% endif %}"{% if block.anchor %} id="{{ block.anchor }}"{% endif %}>
+              <section class="{% if block.type == 'quick_check' or unit_design.coded and block.hide_title %}content-check{% else %}lesson-practice{% endif %}"{% if block.anchor %} id="{{ block.anchor }}"{% endif %}>
                 {% if not block.hide_title %}<h3>{% if block.title %}{{ block.title }}{% elif block.type == 'quick_check' %}Quick check{% elif current.lesson_type == 'mastery' %}Mastery practice{% else %}Practice{% endif %}</h3>{% endif %}
                 {% if block.show_progress %}{% include "courses/unit/progress.html" %}{% endif %}
                 {% for question in block.questions %}

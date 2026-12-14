@@ -1,10 +1,10 @@
-"""Import the authored System Software assessment into the fixed Exam engine."""
+"""Import authored chapter assessments into the fixed Exam engine."""
 
 import re
 
 from django.core.exceptions import ValidationError
 
-from .fixed_questions import validate_question_set
+from .fixed_questions import normalize_question, validate_question_set
 from .models import Exam, Question
 
 
@@ -58,6 +58,29 @@ def _open_row(question, key, slot):
     }
 
 
+def _mcq_row(question, key, slot):
+    """The portable key is one-based. The fixed engine stores a zero-based option index."""
+    identifier = _written_text(question, "id")
+    options = question.get("options")
+    if (key.get("id") != identifier or question.get("hint") != ""
+            or not isinstance(options, list) or not all(isinstance(value, str) for value in options)
+            or type(question.get("points")) is not int or type(key.get("answer")) is not int):
+        raise ValidationError(f"Assessment question {slot} has invalid options, key or hint.")
+    row = normalize_question({
+        "slot": slot,
+        "kind": Question.Kind.MCQ,
+        "points": question["points"],
+        "stem": _written_text(question, "prompt"),
+        "subtopic": _written_text(question, "group"),
+        "options": options,
+        "correct_option_number": key["answer"],
+        "rubric": key.get("rubric"),
+        "answer_explanation": _written_text(key, "feedback"),
+    }, reference=f"Assessment question {slot}")
+    row["portable_data"] = {"id": identifier, "question": question, "key": key}
+    return row
+
+
 def _question_rows(questions, keys):
     if not isinstance(questions, list) or not isinstance(keys, list) or len(questions) != len(keys):
         raise ValidationError("Assessment questions and keys must be ordered lists of equal length.")
@@ -66,7 +89,8 @@ def _question_rows(questions, keys):
     for slot, (question, key) in enumerate(zip(questions, keys), 1):
         if not isinstance(question, dict) or not isinstance(key, dict):
             raise ValidationError(f"Assessment question {slot} is not an object.")
-        row = _open_row(question, key, slot)
+        build_row = _mcq_row if question.get("kind") == Question.Kind.MCQ else _open_row
+        row = build_row(question, key, slot)
         identifier = row["portable_data"]["id"]
         if identifier in identifiers:
             raise ValidationError(f"Assessment question {slot} repeats an identifier.")
@@ -80,8 +104,8 @@ def _student_instructions(content, suggested_minutes):
     if not isinstance(content, str) or not content.strip():
         raise ValidationError("Assessment instructions are required.")
     body = re.sub(r"\A# [^\n]+\n\s*", "", content)
-    recommendation = re.escape(f"Suggested time: {suggested_minutes} minutes.")
-    return re.sub(rf"{recommendation}[ \t]*", "", body, count=1).replace("**", "").strip()
+    timing = rf"(?:Suggested time|Time allowed): {suggested_minutes} minutes\.[ \t]*"
+    return re.sub(timing, "", body, count=1).replace("**", "").strip()
 
 
 def _assert_exam_matches(exam, rows):
@@ -93,7 +117,20 @@ def _assert_exam_matches(exam, rows):
             raise ValidationError(f"Assessment question {question.slot} differs from its imported key or prompt.")
 
 
+def _validate_policy(unit, grade):
+    minutes = unit.get("suggested_minutes")
+    if (unit.get("type") != "assessment" or unit.get("untimed") is not False or unit.get("separate_exam") is not True
+            or unit.get("feedback_policy") != "after_teacher_release" or type(minutes) is not int
+            or not 1 <= minutes <= 1440):
+        raise ValidationError("The archive has an invalid assessment timing or release policy.")
+    if unit.get("chapter_id") == Exam.IGCSE_SOFTWARE_CHAPTER_ID and (
+            unit.get("id") != Exam.IGCSE_SOFTWARE_UNIT_ID or grade != Exam.Grade.NINE
+            or minutes != 50 or unit.get("attempt_policy") != "one_attempt"):
+        raise ValidationError("IGCSE Software requires A01 for Grade 9 with one 50-minute attempt.")
+
+
 def validate_stored_assessment(exam):
+    _validate_policy(exam.portable_data, exam.grade)
     questions, keys = [], []
     for metadata in (exam.questions.filter(invitation__isnull=True)
                      .order_by("slot").values_list("portable_data", flat=True)):
@@ -109,11 +146,8 @@ def validate_stored_assessment(exam):
 
 def import_portable_assessment(chapter, unit, questions, keys, content, *, dry_run=False):
     """Validate and stage an Exam draft, sharing the chapter import transaction."""
-    minutes = unit.get("suggested_minutes")
-    if (unit.get("type") != "assessment" or unit.get("untimed") is not False or unit.get("separate_exam") is not True
-            or unit.get("feedback_policy") != "after_teacher_release" or type(minutes) is not int
-            or not 1 <= minutes <= 1440):
-        raise ValidationError("The archive has an invalid assessment timing or release policy.")
+    _validate_policy(unit, chapter.course.grade)
+    minutes = unit["suggested_minutes"]
     identifier = _written_text(unit, "id")
     title = _written_text(unit, "title")
     rows, count, points = _question_rows(questions, keys)

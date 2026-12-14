@@ -77,12 +77,20 @@
   font-weight: 630;
   color: var(--ink) !important;
 }
-.unit-rows a:is(.lesson-tab,.assessment-link):hover,
+.unit-rows a[href]:is(.lesson-tab,.assessment-link):hover,
 .unit-rows a.lesson-tab.is-current { background: var(--tint); }
 .unit-rows a.lesson-tab.is-current { box-shadow: inset 3px 0 var(--accent); }
 .unit-rows .lesson-tab.is-completed::after { display: none; }
 .row-index { font-variant-numeric: tabular-nums; font-size: .9rem; color: #62718a; }
 .row-title { overflow-wrap: anywhere; }
+.unit-rows .row-title small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 480;
+}
+.unit-rows.coded-units li:target { background: var(--tint); scroll-margin-top: 24px; }
 .row-type { display: flex; align-items: center; gap: 7px; font-size: .875rem; font-weight: 650; }
 .kind-theory .row-type { color: #285bc7; }
 .kind-practice .row-type { color: #09735e; }
@@ -105,12 +113,13 @@
 .picker-heading { justify-content: space-between; padding: 0 4px 12px; }
 .unit-list .exam-instruction { padding: 6px; }
 .unit-list .unit-rows a {
-  grid-template-columns: 1.45rem 1fr auto;
+  grid-template-columns: var(--unit-code-width, 1.45rem) 1fr auto;
   gap: 2px 8px;
   padding: 10px;
   font-size: .95rem;
 }
 .unit-list .row-index { grid-row: 1/3; }
+.coded-units { --unit-code-width: 2rem; }
 .unit-list .row-title { grid-row: 2; grid-column: 2/-1; }
 .unit-list .row-type, .unit-list [data-unit-status] { font-size: .78rem; }
 .unit-list .unit-rows a > .unit-icon { display: none; }
@@ -198,7 +207,7 @@
   .unit-page .map-continue { width: auto; padding: 14px 18px; }
   .map-progress { font-size: .815rem; }
   .chapter-map .unit-rows a {
-    grid-template-columns: 1.5rem 1fr auto;
+    grid-template-columns: var(--unit-code-width, 1.5rem) 1fr auto;
     gap: 5px 8px;
     padding: 16px 2.3%;
   }

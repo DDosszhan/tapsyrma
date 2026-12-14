@@ -19,7 +19,7 @@
   {% endif %}
   <dl{% if not mastery.first_pass_submitted %} class="awaiting-first-pass"{% endif %}>
     <div><dt>First pass</dt><dd>{% if not mastery.first_pass_submitted %}—{% elif mastery.first_points is not None %}{{ mastery.first_points }}/{{ mastery.possible_points }}{% elif mastery.first_reviews %}With teacher{% elif mastery.first_rechecks %}Rechecking{% else %}Grading{% endif %}</dd></div>
-    <div><dt>Best by question</dt><dd>{% if mastery.first_pass_submitted and mastery.best_points is not None %}{{ mastery.best_points }}/{{ mastery.possible_points }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Best by question</dt><dd>{% if current.prerequisites and mastery.first_points is None %}—{% elif mastery.first_pass_submitted and mastery.best_points is not None %}{{ mastery.best_points }}/{{ mastery.possible_points }}{% else %}—{% endif %}</dd></div>
     <div><dt>Answers submitted</dt><dd>{{ mastery.submissions }}</dd></div>
   </dl>
 </section>

@@ -1,13 +1,14 @@
+{% load course_content %}
 <header class="unit-header">
   <div class="unit-identity">
     <span class="unit-type">{% include "courses/unit/icon.html" with name=current.lesson_type %}{{ current.get_lesson_type_display }}</span>
-    <span>Unit {{ current.position|stringformat:"02d" }}</span>
+    <span>Unit {{ current|unit_number }}</span>
     {% if preview %}<span>Preview</span>{% else %}<span data-unit-completion{% if not current.is_completed %} hidden{% endif %}>Completed</span>{% endif %}
   </div>
-  <h1>{{ current.title }}</h1>
+  <h1>{{ unit_design.heading }}</h1>
   <div class="unit-facts">
     {% if unit_design.count %}
-      <span>{% include "courses/unit/icon.html" with name="questions" %}{{ unit_design.count }} question{{ unit_design.count|pluralize }}</span>
+      <span>{% include "courses/unit/icon.html" with name="questions" %}{% if unit_design.coded %}<a href="#unit-progress">{% endif %}{{ unit_design.count }} question{{ unit_design.count|pluralize }}{% if unit_design.coded %}</a>{% endif %}</span>
       <span>{% include "courses/unit/icon.html" with name="points" %}{{ unit_design.points }} point{{ unit_design.points|pluralize }}</span>
     {% endif %}
     <span>{% include "courses/unit/icon.html" with name="time" %}Untimed</span>

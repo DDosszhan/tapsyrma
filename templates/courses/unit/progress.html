@@ -17,7 +17,7 @@
       {% endfor %}
     </div>
     {% if progress.held %}
-      <p>Submit each answer separately. Your first answer counts towards mastery. Feedback and retries unlock after you submit all {{ questions|length }} answers.</p>
+      <p>Submit each answer separately. Your first answer counts towards mastery. Feedback and retries unlock after {% if current.prerequisites %}all {{ questions|length }} answers are graded{% else %}you submit all {{ questions|length }} answers{% endif %}.</p>
     {% endif %}
   </nav>
 {% endif %}

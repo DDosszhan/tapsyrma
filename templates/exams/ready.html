@@ -1,14 +1,14 @@
 {% extends "exams/base.html" %}{% load static %}
-{% block page_title %}{% if exam.is_system_software_assessment %}{{ exam.title }} · {% endif %}{% endblock %}
-{% block body_attributes %}{% if exam.is_system_software_assessment %} class="unit-page unit-assessment"{% endif %}{% endblock %}
+{% block page_title %}{% if exam.is_chapter_assessment %}{{ exam.title }} · {% endif %}{% endblock %}
+{% block body_attributes %}{% if exam.is_chapter_assessment %} class="unit-page unit-assessment"{% endif %}{% endblock %}
 {% block extra_head %}
-{% if exam.is_system_software_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
+{% if exam.is_chapter_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
 {% include "questions/_report_dialog.html" %}
 <script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=8"></script>
 {% endblock %}
 {% block content %}
 <section data-exam-setup>
-{% if exam.is_system_software_assessment %}
+{% if exam.is_chapter_assessment %}
   {% include "exams/_assessment_heading.html" with setup=True %}
 {% else %}
 <h1>{{ exam.title }}</h1><p>{{ student.name }} · {{ exam.subject }} · {{ exam.get_grade_display }} · {{ exam.assessment_style }} format</p>
@@ -27,7 +27,7 @@
   <noscript><p>Enable JavaScript to start.</p></noscript>
 {% elif invitation.variant_status == "error" %}<p>Your question set could not be prepared. Ask the person who issued your code to retry generation.</p>
 {% else %}<p>Your question set is being prepared. Refresh this page shortly.</p><meta http-equiv="refresh" content="10">{% endif %}
-{% if exam.is_system_software_assessment %}
+{% if exam.is_chapter_assessment %}
   {% if chapter %}<a class="chapter-return" href="{% url 'section_detail' chapter.course_id chapter.pk %}">← Back to {{ chapter.title }}</a>
   {% else %}<a class="chapter-return" href="{% url 'enter' %}">← Back to home</a>{% endif %}
 {% endif %}

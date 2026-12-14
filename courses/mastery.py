@@ -63,6 +63,27 @@ def _current_answers(question_ids):
     return LessonAnswer.objects.filter(question_id__in=question_ids, question_revision=F("question__revision"))
 
 
+def mark_prerequisites(student, lessons):
+    """A graded pass through the required units suffices, even with mistakes."""
+    guarded = [lesson for lesson in lessons if lesson.lesson_type == Lesson.Type.MASTERY and lesson.prerequisites]
+    if not guarded:
+        return
+    required = {unit for lesson in guarded for unit in lesson.prerequisites}
+    graded = LessonAnswer.objects.filter(student=student, question_id=OuterRef("pk"),
+                                        question_revision=OuterRef("revision"), status__in=GRADED_STATUSES)
+    rows = (LessonQuestion.objects.filter(lesson__section_id=guarded[0].section_id,
+                                          lesson__unit_id__in=required, active=True)
+            .annotate(done=Exists(graded)).values_list("lesson__unit_id", "done"))
+    seen, incomplete = set(), set()
+    for unit, done in rows:
+        seen.add(unit)
+        if not done:
+            incomplete.add(unit)
+    ready = seen - incomplete
+    for lesson in guarded:
+        lesson.missing_prerequisites = [unit for unit in lesson.prerequisites if unit not in ready]
+
+
 def first_pass_submitted(student, lesson):
     """Check for every current submission even if its grading is still pending."""
     answers = LessonAnswer.objects.filter(
