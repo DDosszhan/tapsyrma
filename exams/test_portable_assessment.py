@@ -45,6 +45,30 @@ class ImportedAssessmentTests(TestCase):
             self.chapter, self.unit, self.questions, self.keys, self.content, dry_run=dry_run,
         )
 
+    def test_exam_admin_lists_only_standalone_exams_even_when_titles_match(self):
+        assessment = self.publish_for_student()
+        standalone = Exam.objects.create(
+            title=assessment.title, subject=assessment.subject, grade=10, mode=Exam.Mode.FIXED,
+            question_count=1, total_points=1,
+        )
+        self.client.force_login(self.teacher)
+        url = reverse("admin:exams_exam_changelist")
+        for filters in ({}, {"q": assessment.title}, {"grade__exact": 10}):
+            with self.subTest(filters=filters):
+                page = self.client.get(url, filters)
+                self.assertEqual(page.status_code, 200)
+                listing = page.context["cl"]
+                self.assertEqual(list(listing.result_list), [standalone])
+                self.assertEqual(listing.full_result_count, 1)
+                self.assertNotContains(page, reverse("admin:exams_exam_change", args=[assessment.pk]))
+        self.assertContains(self.client.get(reverse("admin:exams_exam_change", args=[standalone.pk])),
+                            "Show the exam in the list")
+        self.client.post(url, {"action": "delete_selected", "index": "0", "post": "yes",
+                               "_selected_action": str(assessment.pk)})
+        self.chapter.refresh_from_db()
+        self.assertEqual(self.chapter.assessment_id, assessment.pk)
+        self.assertTrue(Exam.objects.get(pk=assessment.pk).published)
+
     def test_draft_import_is_read_only_on_preview_and_idempotent_after_teacher_changes_timer(self):
         self.assertIsNone(self.import_exam(dry_run=True))
         self.assertFalse(Exam.objects.exists())
@@ -59,7 +83,16 @@ class ImportedAssessmentTests(TestCase):
         self.assertEqual(validate_stored_questions(exam)[1:], (1, 2))
         self.client.force_login(self.teacher)
         url = reverse("admin:exams_exam_change", args=[exam.pk])
-        self.assertEqual(self.client.post(url, {"duration_minutes": "40"}).status_code, 302)
+        chapter_url = reverse("admin:courses_section_change", args=[self.chapter.pk])
+        self.assertNotContains(self.client.get(reverse("admin:exams_exam_changelist")), exam.title)
+        self.assertContains(self.client.get(chapter_url), url)
+        settings = self.client.get(url)
+        self.assertContains(settings, chapter_url)
+        self.assertContains(settings, "Assessment settings")
+        self.assertNotContains(settings, "Show the exam in the list")
+        self.assertNotContains(settings, 'name="_addanother"')
+        self.assertEqual(self.client.get(reverse("admin:exams_exam_history", args=[exam.pk])).status_code, 200)
+        self.assertRedirects(self.client.post(url, {"duration_minutes": "40"}), chapter_url)
         exam.refresh_from_db()
         self.assertEqual(exam.duration_minutes, 40)
         self.assertEqual(self.import_exam().pk, exam.pk)
@@ -92,6 +125,7 @@ class ImportedAssessmentTests(TestCase):
         self.assertEqual(self.client.post(duration_url, {"duration_minutes": 42}).status_code, 403)
 
         editor.user_permissions.add(Permission.objects.get(content_type__app_label="exams", codename="change_exam"))
+        self.assertNotContains(self.client.get(reverse("admin:courses_section_change", args=[self.chapter.pk])), admin_url)
         self.assertEqual(self.client.get(duration_url).status_code, 405)
         self.assertEqual(self.client.get(admin_url).status_code, 403)
         self.assertEqual(self.client.post(duration_url, {"duration_minutes": 42, "published": True}).status_code, 302)

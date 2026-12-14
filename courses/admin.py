@@ -122,6 +122,10 @@ class SectionAdmin(admin.ModelAdmin):
         return self.has_view_permission(request, section) and question_admin.has_view_permission(request)
 
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        context["can_view_assessment"] = (
+            obj is not None and obj.assessment_id is not None
+            and self.admin_site.get_model_admin(Exam).has_view_permission(request, obj.assessment)
+        )
         context["can_view_objective_mastery"] = obj is not None and self._can_view_objective_mastery(request, obj)
         context["can_view_sources"] = (obj is not None and self._can_view_sources(request, obj)
                                        and hasattr(obj, "portable_source"))

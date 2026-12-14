@@ -377,6 +377,29 @@ class ExamAdmin(admin.ModelAdmin):
         ("History", {"fields": ["created_by", "created_at", "updated_at"], "classes": ["collapse"]}),
     ]
 
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        # The chapter still uses the individual change and history views.
+        if request.resolver_match and request.resolver_match.url_name == "exams_exam_changelist":
+            return queryset.filter(course_chapters__isnull=True)
+        return queryset
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        chapter = obj.course_chapters.select_related("course").first() if obj and change else None
+        if chapter:
+            context.update(assessment_chapter=chapter, title="Assessment settings", show_save_and_add_another=False)
+            context["adminform"].form.fields["published"].help_text = (
+                "Allow students to start this assessment in the published chapter. "
+                "Students can finish attempts they already started and view their submitted work."
+            )
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
+
+    def response_post_save_change(self, request, obj):
+        chapter_id = obj.course_chapters.values_list("pk", flat=True).first()
+        if chapter_id:
+            return HttpResponseRedirect(reverse("admin:courses_section_change", args=[chapter_id]))
+        return super().response_post_save_change(request, obj)
+
     def get_fieldsets(self, request, obj=None):
         if not obj and not _legacy_generated_submission(request):
             return [("Новый тест", {"fields": ["title", "subject", "grade", "duration_minutes", "questions_file"],
