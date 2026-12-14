@@ -182,7 +182,11 @@
 .unit-facts span { gap: 7px; }
 .unit-facts a { color: var(--accent); text-underline-offset: 3px; }
 .unit-diagram-links { display: flex; flex-wrap: wrap; gap: 0 18px; margin: -8px 0 16px; }
-.unit-diagram-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: .94rem; }
+.unit-diagram-links a {
+  display: inline-flex; align-items: center; min-height: 44px; max-width: 100%;
+  color: var(--accent); font-size: .94rem; text-underline-offset: 3px; overflow-wrap: anywhere;
+}
+.unit-diagram-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .unit-page .lesson-diagram[id] { scroll-margin-top: 64px; }
 .unit-emblem { width: 115%; margin-left: -5%; grid-area: 1/2/4; color: var(--accent); }
 .unit-page .lesson-content {
