@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from courses.jobs import check_answer, explain_answer
 from courses.models import LessonAnswer
+from exams.grading_queue import ready_for_grading, retry_fields
 
 
 def _grading_queue(now, stale):
@@ -18,7 +19,7 @@ def _grading_queue(now, stale):
         Q(grading_started_at__isnull=True) | Q(grading_started_at__lte=now - timedelta(seconds=15)),
     ).order_by()
     return LessonAnswer.objects.filter(
-        Q(status=status.PENDING)
+        (Q(status=status.PENDING) & ready_for_grading(now))
         | (Q(status=status.GRADING) & (Q(grading_started_at__isnull=True) | Q(grading_started_at__lt=stale)))
         | Q(status=status.ERROR, pk__in=failed.values("pk")),
     )
@@ -34,18 +35,7 @@ def claim_job(prefer_explanation=False):
                 answer = (_grading_queue(now, stale).select_for_update(skip_locked=True)
                           .order_by("created_at", "id").first())
                 if answer:
-                    if answer.review_reason == LessonAnswer.MASTERY_RECHECK:
-                        # A worker disappeared during the one allowed recovery.
-                        answer.status = LessonAnswer.Status.REVIEW
-                        answer.review_reason = "First-pass recheck timed out. Please review the original answer."
-                        answer.checked_at = now
-                        answer.save(update_fields=["status", "review_reason", "checked_at"])
-                        continue
-                    if answer.status == LessonAnswer.Status.ERROR or (
-                        answer.status == LessonAnswer.Status.GRADING
-                        and LessonAnswer.first_mastery_answers().filter(pk=answer.pk).exists()
-                    ):
-                        answer.review_reason = LessonAnswer.MASTERY_RECHECK
+                    answer.review_reason = ""
                     answer.status = LessonAnswer.Status.GRADING
                     answer.grading_started_at = timezone.now()
                     answer.save(update_fields=["status", "grading_started_at", "review_reason"])
@@ -75,9 +65,6 @@ class Command(BaseCommand):
             if not answer:
                 time.sleep(2)
                 continue
-            # check_answer resets review_reason on the in-memory instance. Keep
-            # the recovery flag and the existing claim timestamp across errors.
-            retrying = answer.review_reason == LessonAnswer.MASTERY_RECHECK
             try:
                 if kind == "grading":
                     check_answer(answer)
@@ -85,13 +72,9 @@ class Command(BaseCommand):
                     explain_answer(answer)
             except Exception as exc:
                 if kind == "grading":
-                    reason = type(exc).__name__
-                    if retrying:
-                        reason = f"First-pass grading failed again ({reason}). Please review the original answer."
-                    LessonAnswer.objects.filter(pk=answer.pk, status=LessonAnswer.Status.GRADING,
-                                                grading_started_at=answer.grading_started_at).update(
-                        status=LessonAnswer.Status.REVIEW if retrying else LessonAnswer.Status.ERROR,
-                        review_reason=reason[:500])
+                    LessonAnswer.objects.filter(
+                        pk=answer.pk, status=LessonAnswer.Status.GRADING, grading_started_at=answer.grading_started_at,
+                    ).update(**retry_fields(answer), review_reason="")
                 else:
                     LessonAnswer.objects.filter(pk=answer.pk,
                                                 explanation_status=LessonAnswer.ExplanationStatus.GENERATING,

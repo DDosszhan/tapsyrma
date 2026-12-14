@@ -6,9 +6,10 @@ from django.utils import timezone
 
 from question_engine import EXAM_STRUCTURED_KINDS, grade_single_choice, grade_structured
 
-from .ai import ManualReviewRequired, grade_open
+from .ai import grade_open
 from .grading import AUTO_REVIEW_REASON
-from .models import Attempt, Exam, GradeAppeal, Question, RegradeJob
+from .grading_queue import live_grading_active
+from .models import Attempt, GradeAppeal, Question, RegradeJob
 
 
 def _decided_questions(attempt):
@@ -34,7 +35,7 @@ def enqueue_regrade(attempt_id, requested_by):
     )
 
 
-def _fresh_grade(question, answer, exam_mode):
+def _fresh_grade(question, answer):
     if question.grading_mode == Question.GradingMode.MANUAL and answer:
         return {"score": 0, "criteria": [0] * len(question.rubric),
                 "explanation": "This answer is awaiting teacher review.", "review_pending": True}
@@ -44,19 +45,14 @@ def _fresh_grade(question, answer, exam_mode):
         return grade_structured(question, answer)
     if not answer:
         return {"score": 0, "criteria": [0] * len(question.rubric), "explanation": "No answer was given."}
-    try:
-        return grade_open(question, answer)
-    except ManualReviewRequired as exc:
-        if exam_mode == Exam.Mode.FIXED and not question.curriculum_id:
-            raise
-        return {"score": 0, "criteria": [0] * len(question.rubric),
-                "explanation": "Automatic grading could not be confirmed. The answer was sent to the teacher.",
-                "review_pending": True,
-                "review_reason": f"{AUTO_REVIEW_REASON} {exc.messages[0]}"[:500]}
+    grade = grade_open(question, answer)
+    if grade.get("review_pending"):
+        raise ValueError("An automatic mark is still needed.")
+    return grade
 
 
 def _wait_for_live_grading():
-    while Attempt.objects.filter(status__in=(Attempt.Status.PENDING, Attempt.Status.GRADING)).exists():
+    while live_grading_active():
         time.sleep(2)
 
 
@@ -96,7 +92,7 @@ def process_regrade_job(job):
                 grade = old_grade
             else:
                 _wait_for_live_grading()
-                grade = _fresh_grade(question, answer, attempt.invitation.exam.mode)
+                grade = _fresh_grade(question, answer)
             candidate[key] = grade
             RegradeJob.objects.filter(pk=job.pk, status=RegradeJob.Status.GRADING).update(
                 candidate_grades=candidate)

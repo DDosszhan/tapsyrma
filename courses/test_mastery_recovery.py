@@ -55,13 +55,16 @@ class MasteryRecoveryTests(TestCase):
         grade.assert_called_once()
 
     def make_stale(self, answer):
-        LessonAnswer.objects.filter(pk=answer.pk).update(grading_started_at=timezone.now() - timedelta(minutes=11))
+        LessonAnswer.objects.filter(pk=answer.pk).update(
+            grading_started_at=timezone.now() - timedelta(minutes=11), grading_retry_at=timezone.now())
 
-    def test_failed_first_answer_is_rechecked_in_place_then_sent_to_teacher_on_second_failure(self):
+    def test_failed_first_answer_is_rechecked_in_place_with_backoff_until_success(self):
         original = self.answer(LessonAnswer.Status.PENDING)
         self.run_failing_worker()
         original.refresh_from_db()
-        self.assertEqual(original.status, LessonAnswer.Status.ERROR)
+        self.assertEqual(original.status, LessonAnswer.Status.PENDING)
+        self.assertEqual(original.grading_failures, 1)
+        self.assertGreater(original.grading_retry_at, timezone.now())
         self.assertFalse(original.can_retry)
         self.assertEqual(claim_job(), (None, None))
         for route in ("lesson_detail", "lesson_practice"):
@@ -79,18 +82,23 @@ class MasteryRecoveryTests(TestCase):
         self.make_stale(original)
         self.run_failing_worker()
         original.refresh_from_db()
-        self.assertEqual(original.status, LessonAnswer.Status.REVIEW)
+        self.assertEqual(original.status, LessonAnswer.Status.PENDING)
+        self.assertEqual(original.grading_failures, 2)
+        self.assertGreater(original.grading_retry_at, timezone.now() + timedelta(seconds=60))
         self.assertEqual(original.answer, "Original response")
         self.assertIsNone(original.score)
         self.assertEqual(claim_job(), (None, None))
         page = self.client.get(reverse("lesson_practice", args=self.args))
-        self.assertContains(page, "First pass awaiting teacher review.")
-        self.assertNotContains(page, "data-practice-pending")
+        self.assertNotContains(page, "First pass awaiting teacher review.")
+        self.assertContains(page, "data-practice-pending")
         self.assertNotContains(page, "RuntimeError")
-        self.client.force_login(self.teacher)
-        self.client.post(reverse("admin:courses_lessonanswer_changelist"), {
-            "action": "mark_correct", "_selected_action": [original.pk],
-        })
+        self.make_stale(original)
+        job, kind = claim_job()
+        with patch("courses.jobs.grade_open", return_value={"score": 3}):
+            check_answer(job)
+        original.refresh_from_db()
+        self.assertIsNone(original.grading_retry_at)
+        self.assertIsNone(original.grading_failures)
         report = unit_mastery(self.student, self.lesson)
         self.assertEqual((report.first_points, report.best_points, report.submissions), (3, 3, 1))
         self.assertFalse(report.first_reviews)
@@ -129,7 +137,7 @@ class MasteryRecoveryTests(TestCase):
         self.assertEqual(objective_mastery(self.section).objectives[0].earned_points, 2)
         self.assertEqual(LessonProgress.objects.get(pk=progress.pk).completed_at, progress.completed_at)
 
-    def test_stale_worker_cannot_overwrite_recovery_or_reclaim_forever(self):
+    def test_stale_worker_cannot_overwrite_a_new_claim(self):
         original = self.answer(LessonAnswer.Status.GRADING)
         # A missing timestamp on an old interrupted job is also stale.
         second, kind = claim_job()
@@ -139,12 +147,17 @@ class MasteryRecoveryTests(TestCase):
             check_answer(original)
         self.assertIsNone(LessonAnswer.objects.get(pk=original.pk).score)
         self.make_stale(second)
-        self.assertEqual(claim_job(), (None, None))
+        third, kind = claim_job()
+        self.assertEqual((third.pk, kind), (original.pk, "grading"))
         with patch("courses.jobs.grade_open", return_value={"score": 3}):
             check_answer(second)
         original.refresh_from_db()
-        self.assertEqual(original.status, LessonAnswer.Status.REVIEW)
+        self.assertEqual(original.status, LessonAnswer.Status.GRADING)
         self.assertIsNone(original.score)
+        with patch("courses.jobs.grade_open", return_value={"score": 2}):
+            check_answer(third)
+        original.refresh_from_db()
+        self.assertEqual(original.score, 2)
 
     def test_skip_unrelated_errors_and_other_revisions(self):
         archived = self.answer(LessonAnswer.Status.ERROR)

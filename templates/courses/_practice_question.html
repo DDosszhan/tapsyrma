@@ -3,11 +3,14 @@
            data-practice-revision="{{ question.revision }}"
            data-practice-state="{{ answer.pk|default:'0' }}:{% if question.hold_feedback %}submitted{% else %}{{ answer.status }}:{{ answer.explanation_status }}{% endif %}">
     <div class="practice-heading">
-      {% if unit_design %}
-        <a href="#unit-progress" class="unit-question-return" aria-label="Question {{ question.position }} · Back to question list" title="Back to question list">
-          {% include "courses/unit/icon.html" with name="grid" %}<strong>Question {{ question.position }}</strong>
-        </a>
-      {% else %}<strong>Question {{ question.position }}</strong>{% endif %}
+      <div class="question-number">
+        {% if unit_design %}
+          <a href="#unit-progress" class="unit-question-return" aria-label="Question {{ question.position }} · Back to question list" title="Back to question list">
+            {% include "courses/unit/icon.html" with name="grid" %}<strong>Question {{ question.position }}</strong>
+          </a>
+        {% else %}<strong>Question {{ question.position }}</strong>{% endif %}
+        {% if not preview %}{% include "questions/_report_button.html" with source="lesson" number=question.position %}{% endif %}
+      </div>
       <span>{% if question.interaction_view %}{{ question.get_kind_display }}{% elif question.kind == 'mcq' %}Multiple choice{% elif question.kind == 'short' %}Short answer{% else %}Open-ended{% endif %}{% if not answer %} · {{ question.points }} point{{ question.points|pluralize }}{% endif %}</span>
     </div>
     {% if not question.interaction_view %}
@@ -51,6 +54,8 @@
             <p><strong>Answer sent to the teacher for review.</strong></p>
           {% elif answer.reviewed_by_teacher %}
             <p><strong>Reviewed by your teacher.</strong></p>
+          {% elif answer.status == 'pending' and answer.grading_retry_at %}
+            <p><strong>Answer saved. Grading will retry automatically. You can continue working.</strong></p>
           {% elif answer.status == 'error' and not question.can_answer %}
             <p><strong>Answer saved. Grading will retry automatically.</strong></p>
           {% elif answer.status == 'error' %}

@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from exams.grading import grade_attempt
 from exams.models import Attempt
+from exams.grading_queue import ready_for_grading, retry_fields
 
 
 def expire_attempts():
@@ -24,7 +25,8 @@ class Command(BaseCommand):
                 expire_attempts()
                 stale = timezone.now() - timedelta(hours=1)
                 attempt = (Attempt.objects.select_for_update(skip_locked=True)
-                           .filter(status=Attempt.Status.PENDING).order_by("submitted_at").first())
+                           .filter(ready_for_grading(timezone.now()), status=Attempt.Status.PENDING)
+                           .order_by("submitted_at").first())
                 if not attempt:
                     attempt = (Attempt.objects.select_for_update(skip_locked=True)
                                .filter(status=Attempt.Status.GRADING, grading_started_at__lt=stale)
@@ -39,7 +41,8 @@ class Command(BaseCommand):
             try:
                 grade_attempt(attempt)
             except Exception as exc:
-                # The answer and rubric remain intact for a teacher to retry or review.
-                Attempt.objects.filter(pk=attempt.pk, status=Attempt.Status.GRADING).update(
-                    status=Attempt.Status.ERROR, error_message=str(exc)[:500])
+                # Retain completed question grades and retry only the unfinished work.
+                Attempt.objects.filter(
+                    pk=attempt.pk, status=Attempt.Status.GRADING, grading_started_at=attempt.grading_started_at,
+                ).update(**retry_fields(attempt), error_message=type(exc).__name__)
                 self.stderr.write(f"Could not grade attempt {attempt.pk}: {type(exc).__name__}")

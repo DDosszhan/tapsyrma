@@ -8,7 +8,8 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from exams.ai import ManualReviewRequired, grade_open, structured_response
+from exams.ai import grade_open, structured_response
+from exams.grading_queue import retry_fields
 
 from .models import Lesson, LessonAnswer, LessonProgress, LessonQuestion
 from .practice import grade_objective_answer
@@ -47,14 +48,14 @@ def check_answer(answer):
     answer.explanation = ""
     answer.explanation_status = LessonAnswer.ExplanationStatus.NONE
     if answer.question_revision != question.revision or not question.active:
-        answer.status = LessonAnswer.Status.REVIEW
+        answer.status = LessonAnswer.Status.ERROR
         answer.review_reason = "The question changed after the answer was submitted."
     elif question.kind != LessonQuestion.Kind.OPEN:
         try:
             grade = grade_objective_answer(question, answer.answer)
         except (KeyError, TypeError, ValueError):
-            answer.status = LessonAnswer.Status.REVIEW
-            answer.review_reason = "The answer or key needs review."
+            answer.status = LessonAnswer.Status.ERROR
+            answer.review_reason = "The answer or key could not be read."
         else:
             answer.score = grade["score"]
             answer.criteria_scores = grade["criteria"]
@@ -65,19 +66,16 @@ def check_answer(answer):
                 answer.explanation_status = LessonAnswer.ExplanationStatus.READY
     else:
         try:
-            try:
-                rubric = question.marking_rows()
-            except ValidationError as exc:
-                raise ManualReviewRequired("The lesson's marking configuration requires teacher review.") from exc
-            exam_question = SimpleNamespace(stem=question.prompt, rubric=rubric, model_answer=question.model_answer,
-                                            points=question.points, image=None, requires_image=False,
-                                            interaction=question.interaction)
+            exam_question = SimpleNamespace(
+                stem=question.prompt, rubric=question.marking_rows(), model_answer=question.model_answer,
+                points=question.points, image=None, requires_image=False, interaction=question.interaction,
+            )
             grade = grade_open(exam_question, answer.answer)
             if grade.get("review_pending"):
-                raise ManualReviewRequired(grade.get("review_reason") or "AI flagged an ambiguous answer.")
-        except ManualReviewRequired as exc:
-            answer.status = LessonAnswer.Status.REVIEW
-            answer.review_reason = exc.messages[0][:500]
+                raise ValidationError("An automatic mark is still needed.")
+        except ValidationError:
+            job.update(**retry_fields(answer), review_reason="")
+            return
         else:
             answer.score = grade["score"]
             answer.criteria_scores = grade.get("criteria", [grade["score"]])
@@ -94,7 +92,8 @@ def check_answer(answer):
     if answer.score is not None and not answer.criteria_scores:
         answer.criteria_scores = [answer.score]
     answer.checked_at = timezone.now()
-    saved = job.update(status=answer.status, score=answer.score, criteria_scores=answer.criteria_scores,
+    saved = job.update(grading_retry_at=None, grading_failures=None, status=answer.status,
+                       score=answer.score, criteria_scores=answer.criteria_scores,
                        review_reason=answer.review_reason, explanation=answer.explanation,
                        explanation_status=answer.explanation_status, checked_at=answer.checked_at)
     if saved and answer.status == LessonAnswer.Status.CORRECT:

@@ -1,7 +1,11 @@
 {% extends "courses/base.html" %}
 {% load course_assets %}
 {% block title %}Review · {{ recommendation.label }}{% endblock %}
-{% block head %}{{ block.super }}<link rel="stylesheet" href="{% course_asset 'courses/review.css' %}">{% endblock %}
+{% block head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% course_asset 'courses/review.css' %}">
+  {% include "questions/_report_dialog.html" %}
+{% endblock %}
 {% block course_scripts %}
   {% if not feedback %}<script type="module" src="{% course_asset 'courses/question-widgets.js' %}"></script>{% endif %}
 {% endblock %}
@@ -23,6 +27,10 @@
   {% endfor %}
 
   <section class="practice-question review-question" aria-label="Review question" data-question-form-scope>
+    <div class="question-number">
+      <strong>Question {{ question.position }}</strong>
+      {% include "questions/_report_button.html" with source="lesson" number=question.position %}
+    </div>
     {% if error %}<p id="review-error" class="course-message" role="alert">{{ error }}</p>{% endif %}
     {% if feedback %}
       <div class="practice-result {% if feedback.score == feedback.points %}is-correct{% else %}is-incorrect{% endif %}">

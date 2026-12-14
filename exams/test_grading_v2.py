@@ -32,7 +32,7 @@ class SemanticGradingTests(SimpleTestCase):
 
 
 class FixedSemanticGradingTests(TestCase):
-    def test_valid_partial_grade_with_rubric_gap_finishes_and_opens_review(self):
+    def test_valid_partial_grade_with_rubric_gap_finishes_without_referral(self):
         teacher = get_user_model().objects.create(username="teacher-v2")
         user = get_user_model().objects.create(username="student-v2")
         student = Student.objects.create(user=user, name="Student", grade=9)
@@ -65,9 +65,6 @@ class FixedSemanticGradingTests(TestCase):
         self.assertEqual((attempt.status, attempt.score), (Attempt.Status.DONE, 1))
         grade = attempt.grades[str(question.pk)]
         self.assertEqual(grade["criteria"], [1, 0])
-        self.assertTrue(grade["review_pending"])
+        self.assertNotIn("review_pending", grade)
         self.assertEqual(grade["grading_version"], "semantic-v2")
-        appeal = GradeAppeal.objects.get(attempt=attempt, question=question)
-        self.assertEqual(appeal.original_grade, grade)
-        self.assertTrue(appeal.student_reason.startswith("Automatic grading sent this answer to the teacher."))
-        self.assertIn(reason, appeal.student_reason)
+        self.assertFalse(GradeAppeal.objects.exists())

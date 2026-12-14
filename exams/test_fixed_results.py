@@ -126,17 +126,18 @@ class FixedResultTests(TestCase):
             with self.assertRaises(StopIteration):
                 Command().handle()
         attempt.refresh_from_db()
-        self.assertEqual(attempt.status, Attempt.Status.ERROR)
+        self.assertEqual(attempt.status, Attempt.Status.PENDING)
+        self.assertGreater(attempt.grading_retry_at, timezone.now())
         self.assertEqual(attempt.grades, {})
         self.assertIsNone(attempt.score)
         self.assertFalse(GradeAppeal.objects.filter(attempt=attempt).exists())
         self.client.force_login(self.user)
         failed_result = self.client.get(f"/exam/result/{attempt.pk}/")
-        self.assertContains(failed_result, "Automatic grading failed")
+        self.assertNotContains(failed_result, "Automatic grading failed")
         self.assertNotContains(failed_result, "My response")
 
-        attempt.status = Attempt.Status.PENDING
-        attempt.save(update_fields=["status"])
+        attempt.grading_retry_at = timezone.now()
+        attempt.save(update_fields=["grading_retry_at"])
         with patch("exams.grading.grade_open", return_value={
             "score": 1, "criteria": [1], "explanation": "Checked"
         }), patch("exams.management.commands.grade_attempts.time.sleep", side_effect=StopIteration):

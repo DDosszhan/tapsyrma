@@ -85,6 +85,7 @@
 [data-exam-questions][hidden],[data-exam-reference][hidden]{display:none}
 </style>
 {% if attempt.invitation.exam.is_system_software_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
+{% if not preview %}{% include "questions/_report_dialog.html" %}{% endif %}
 <script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=8"></script>
 {% endblock %}
 {% block content %}
@@ -122,7 +123,7 @@
 <input type="hidden" name="attempt_id" value="{{ attempt.pk }}">
 <input type="hidden" name="answer_version" value="{{ answer_version }}">{% endif %}
 {% for q in questions %}{% question_controls q as widget %}<section class="question" id="question-{{ q.id }}" data-question="{{ q.id }}" data-answer-widget {% if widget.max_choices %}data-max-choices="{{ widget.max_choices }}"{% if widget.require_exact %} data-exact-choices="{{ widget.max_choices }}"{% endif %}{% endif %}{% if widget.repeatable_matching %} data-repeatable-matching="1"{% endif %}{% if q.kind == "open" and q.interaction.response_layout == "trace_table_v1" %} data-trace-answer="1"{% elif q.kind == "open" and q.interaction.response_layout == "open_parts_v1" %} data-open-parts-answer="1"{% endif %} tabindex="-1"><span class="points">{{ q.points }} point{{ q.points|pluralize }}</span>
-<h2 {% if q.curriculum_id %}data-curriculum-id="{{ q.curriculum_id }}"{% endif %}>Question {{ forloop.counter }}</h2>
+<h2 {% if q.curriculum_id %}data-curriculum-id="{{ q.curriculum_id }}"{% endif %}>Question {{ forloop.counter }}{% if not preview %}{% include "questions/_report_button.html" with source="exam" question=q number=forloop.counter %}{% endif %}</h2>
 {% if q.curriculum_id %}<p class="muted">{{ q.subtopic }}</p>{% endif %}
 {% render_question_stem q %}
 {% if q.image %}<img class="question-image" src="{% url 'exam_question_image' q.id %}" alt="Diagram for question {{ forloop.counter }}"><details class="diagram-detail"><summary>View larger diagram</summary><p class="muted">Scroll sideways to inspect the diagram.</p><div class="diagram-pan"><img src="{% url 'exam_question_image' q.id %}" alt="Enlarged diagram for question {{ forloop.counter }}"></div></details>{% endif %}

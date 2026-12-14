@@ -3,6 +3,7 @@
 {% block title %}{{ exam.title }} result{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'exams/result.css' %}">
   {% if exam.is_system_software_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
+  {% if items and not awaiting_release %}{% include "questions/_report_dialog.html" %}{% endif %}
 {% endblock %}
 {% block page_class %}result-page{% if exam.is_system_software_assessment %} unit-page unit-assessment{% endif %}{% endblock %}
 
@@ -73,7 +74,10 @@
         {% for item in items %}
           <section class="portal-card result-question" id="question-{{ item.question.pk }}" tabindex="-1">
             <div class="result-question-heading">
-              <h2>Question {{ forloop.counter }}</h2>
+              <div class="question-number">
+                <h2>Question {{ forloop.counter }}</h2>
+                {% include "questions/_report_button.html" with source="exam" question=item.question number=forloop.counter %}
+              </div>
               {% if item.auto_pending %}
                 <span class="result-points">Awaiting {% if exam.grade == 0 %}review{% else %}teacher{% endif %}</span>
               {% elif item.grade %}

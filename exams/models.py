@@ -245,6 +245,8 @@ class Attempt(models.Model):
     submitted_at = models.DateTimeField(null=True, blank=True)
     graded_at = models.DateTimeField(null=True, blank=True)
     grading_started_at = models.DateTimeField(null=True, blank=True)
+    grading_retry_at = models.DateTimeField(null=True, blank=True, editable=False)
+    grading_failures = models.PositiveSmallIntegerField(null=True, editable=False)
     error_message = models.TextField(blank=True)
 
     class Meta:

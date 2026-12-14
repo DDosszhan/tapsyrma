@@ -102,7 +102,7 @@ class PortableMarkingTests(SimpleTestCase):
             grade_open(question, "other words; less testing because the library is already verified")
 
     @patch("exams.ai.structured_response")
-    def test_contradictory_routes_and_unknown_models_need_teacher_review(self, api):
+    def test_contradictory_routes_and_unknown_models_are_rejected(self, api):
         question = SimpleNamespace(stem="Choose a route.", points=1, image=False, requires_image=False,
                                    rubric=_rubric(2), model_answer="private model answer", interaction={
             "grading_rule": "Select one route.",
@@ -121,6 +121,42 @@ class PortableMarkingTests(SimpleTestCase):
         with self.assertRaises(ManualReviewRequired):
             grade_open(question, "first reason and second reason")
         api.assert_not_called()
+
+    @patch("exams.ai.structured_response")
+    def test_independent_mark_for_an_uncertain_alternative(self, api):
+        question = SimpleNamespace(
+            stem="Explain two benefits.", points=2, image=False, requires_image=False,
+            rubric=_rubric(2), model_answer="Private example",
+            interaction={"grading_rule": "Escalate uncertain alternatives to teacher review."},
+        )
+        api.side_effect = [
+            {"needs_review": True, "route": "", "criteria": [
+                {"score": 1, "evidence": "reused"}, {"score": 1, "evidence": "testing"}]},
+            {"route": "", "criteria": [
+                {"score": 1, "evidence": "already tested"}, {"score": 0, "evidence": ""}]},
+        ]
+        grade = grade_open(question, "The reused component is already tested. More testing.")
+        self.assertEqual(grade["criteria"], [1, 0])
+        self.assertEqual(grade["score"], 1)
+        self.assertNotIn("review_pending", grade)
+        initial, independent = api.call_args_list
+        self.assertEqual(initial.args[3], independent.args[3])
+        self.assertNotIn("needs_review", independent.args[1]["properties"])
+        self.assertIn("independent", independent.args[2])
+
+    @patch("exams.ai.structured_response")
+    def test_wrong_quote_is_rechecked_without_giving_an_unearned_mark(self, api):
+        question = SimpleNamespace(stem="Explain the process.", points=1, image=False, requires_image=False,
+                                   rubric=_rubric(1), model_answer="Private example",
+                                   interaction={"grading_rule": "Credit a clear explanation."})
+        api.side_effect = [
+            {"needs_review": False, "route": "", "criteria": [{"score": 1, "evidence": "absent quote"}]},
+            {"route": "", "criteria": [{"score": 0, "evidence": ""}]},
+        ]
+        grade = grade_open(question, "A label")
+        self.assertEqual(grade["score"], 0)
+        self.assertNotIn("review_pending", grade)
+        self.assertEqual(api.call_count, 2)
 
 
 @skipUnless(os.environ.get("TAPSYRMA_PORTABLE_CHAPTER_FIXTURE"), "Chapter 5 archive not supplied")

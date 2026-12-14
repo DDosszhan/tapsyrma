@@ -1,0 +1,8 @@
+<button type="button" class="question-report" aria-haspopup="dialog"
+        aria-label="Report a problem with question {{ number }}" title="Report a problem"
+        data-report-question="{% url 'report_question' source question.pk %}" data-report-number="{{ number }}"
+        {% if source == "exam" %}data-report-attempt="{{ attempt.pk }}"{% else %}data-report-revision="{{ question.revision }}"{% endif %}>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M5 21V4c5-4 9 4 15 0v11c-6 4-10-4-15 0"/>
+  </svg>
+</button>

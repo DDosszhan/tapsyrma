@@ -391,7 +391,6 @@ class LessonQuestion(models.Model):
 
 class LessonAnswer(models.Model):
     TEACHER_REVIEWED = "Reviewed by teacher."
-    MASTERY_RECHECK = "Retrying first-pass grading."
 
     class Status(models.TextChoices):
         PENDING = "pending", "Awaiting grading"
@@ -418,6 +417,8 @@ class LessonAnswer(models.Model):
     review_reason = models.CharField("Review reason", max_length=500, blank=True)
     created_at = models.DateTimeField("Submitted", auto_now_add=True)
     grading_started_at = models.DateTimeField(null=True, blank=True)
+    grading_retry_at = models.DateTimeField(null=True, blank=True, editable=False)
+    grading_failures = models.PositiveSmallIntegerField(null=True, editable=False)
     checked_at = models.DateTimeField(null=True, blank=True)
     explanation_status = models.CharField("Explanation", max_length=12, choices=ExplanationStatus.choices,
                                           default=ExplanationStatus.NONE)

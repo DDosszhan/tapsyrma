@@ -3,8 +3,8 @@ from django.utils import timezone
 
 from question_engine import EXAM_STRUCTURED_KINDS, grade_single_choice, grade_structured
 
-from .ai import ManualReviewRequired, grade_open
-from .models import Attempt, Exam, GradeAppeal, Question
+from .ai import grade_open
+from .models import Attempt, GradeAppeal, Question
 
 
 AUTO_REVIEW_REASON = "Automatic grading sent this answer to the teacher."
@@ -30,15 +30,9 @@ def grade_attempt(attempt):
         elif not answer:
             grade = {"score": 0, "criteria": [0] * len(question.rubric), "explanation": "No answer was given."}
         else:
-            try:
-                grade = grade_open(question, answer)
-            except ManualReviewRequired as exc:
-                if attempt.invitation.exam.mode == Exam.Mode.FIXED and not question.curriculum_id:
-                    raise
-                grade = {"score": 0, "criteria": [0] * len(question.rubric),
-                         "explanation": "Automatic grading could not be confirmed. The answer was sent to the teacher.",
-                         "review_pending": True}
-                review_reason = f"{AUTO_REVIEW_REASON} {exc.messages[0]}"[:500]
+            grade = grade_open(question, answer)
+            if grade.get("review_pending"):
+                raise ValueError("An automatic mark is still needed.")
         # Save each result so a later API failure does not repeat paid grading calls.
         with transaction.atomic():
             locked = Attempt.objects.select_for_update().get(pk=attempt.pk)
@@ -46,9 +40,7 @@ def grade_attempt(attempt):
                 locked.grades = {**locked.grades, str(pk): grade}
                 locked.score = sum(row["score"] for row in locked.grades.values())
                 locked.save(update_fields=["grades", "score"])
-                if grade.get("review_pending"):
-                    if grade.get("review_reason"):
-                        review_reason = f"{AUTO_REVIEW_REASON} {grade['review_reason']}"[:500]
+                if review_reason:
                     GradeAppeal.objects.get_or_create(
                         attempt=locked, question=question,
                         defaults={"student_reason": review_reason,
@@ -61,5 +53,6 @@ def grade_attempt(attempt):
         locked.status = Attempt.Status.DONE
         locked.graded_at = timezone.now()
         locked.error_message = ""
-        locked.save(update_fields=["status", "graded_at", "error_message"])
+        locked.grading_retry_at = locked.grading_failures = None
+        locked.save(update_fields=["status", "graded_at", "error_message", "grading_retry_at", "grading_failures"])
     attempt.refresh_from_db()

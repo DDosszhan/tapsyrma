@@ -5,7 +5,8 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from exams.models import Attempt, RegradeJob
+from exams.grading_queue import live_grading_active
+from exams.models import RegradeJob
 from exams.regrade import process_regrade_job
 
 
@@ -17,7 +18,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         while True:
-            if Attempt.objects.filter(status__in=(Attempt.Status.PENDING, Attempt.Status.GRADING)).exists():
+            if live_grading_active():
                 if options["once"]:
                     return
                 time.sleep(2)

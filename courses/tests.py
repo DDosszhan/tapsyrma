@@ -358,7 +358,7 @@ class CourseSkeletonTests(TestCase):
         answer.refresh_from_db()
         self.assertEqual(answer.explanation_status, LessonAnswer.ExplanationStatus.NONE)
 
-    def test_ambiguous_open_answer_waits_for_teacher_without_exposing_tentative_grade(self):
+    def test_ambiguous_open_answer_uses_independent_ai_grade_without_exposing_the_key(self):
         question = LessonQuestion.objects.create(
             lesson=self.first, kind=LessonQuestion.Kind.OPEN, points=2,
             prompt="Explain how the controller responds.", model_answer="Private example response",
@@ -376,19 +376,19 @@ class CourseSkeletonTests(TestCase):
             "feedback": "", "suggestion": "",
         }) as ai:
             check_answer(answer)
-        ai.assert_called_once()
+        self.assertEqual(ai.call_count, 2)
+        self.assertNotIn("needs_review", ai.call_args.args[1]["properties"])
         answer.refresh_from_db()
-        self.assertEqual(answer.status, LessonAnswer.Status.REVIEW)
-        self.assertIsNone(answer.score)
-        self.assertEqual(answer.criteria_scores, [])
+        self.assertEqual(answer.status, LessonAnswer.Status.CORRECT)
+        self.assertEqual(answer.score, 2)
+        self.assertEqual(answer.criteria_scores, [1, 1])
         self.assertEqual(answer.explanation_status, LessonAnswer.ExplanationStatus.NONE)
-        self.assertIn("Private example response", answer.review_reason)
-        self.assertIsNone(LessonProgress.objects.get(student=self.student, lesson=self.first).completed_at)
+        self.assertEqual(answer.review_reason, "")
+        self.assertIsNotNone(LessonProgress.objects.get(student=self.student, lesson=self.first).completed_at)
         page = self.client.get(reverse("lesson_detail", args=lesson_args))
-        self.assertContains(page, "Answer sent to the teacher for review.")
+        self.assertNotContains(page, "Answer sent to the teacher for review.")
         self.assertNotContains(page, "Private example response")
-        self.assertNotContains(page, "2/2")
-        self.assertNotContains(page, "Try again")
+        self.assertContains(page, "2/2")
 
     def test_student_marking_guidance_appears_only_after_submission_without_the_key(self):
         question = LessonQuestion.objects.create(

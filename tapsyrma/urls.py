@@ -12,6 +12,7 @@ from exams import views as exam_views
 from exams.accounts import StudentLoginView, StudentPasswordChangeView
 from courses import views as course_views
 from courses import review_views
+from .reports.views import report_question
 
 
 def healthz(request):
@@ -35,6 +36,7 @@ def private_media(request, path):
 
 urlpatterns = [
     path("", exam_views.enter, name="enter"),
+    path("questions/<str:source>/<int:question_id>/report/", report_question, name="report_question"),
     path("courses/", course_views.course_list, name="course_list"),
     path("courses/review/", review_views.course_review, name="course_review"),
     path("courses/review/<str:token>/", review_views.review_question, name="course_review_question"),

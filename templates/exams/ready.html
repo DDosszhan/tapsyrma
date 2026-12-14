@@ -3,6 +3,7 @@
 {% block body_attributes %}{% if exam.is_system_software_assessment %} class="unit-page unit-assessment"{% endif %}{% endblock %}
 {% block extra_head %}
 {% if exam.is_system_software_assessment %}{% include "exams/_assessment_assets.html" %}{% endif %}
+{% include "questions/_report_dialog.html" %}
 <script type="module" src="{% static 'exams/exam-fullscreen.js' %}?v=8"></script>
 {% endblock %}
 {% block content %}

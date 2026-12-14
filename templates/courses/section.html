@@ -1,5 +1,9 @@
 {% extends "courses/base.html" %}{% load static course_content course_assets %}
 {% block title %}{% if current %}{{ current.title }}{% else %}{{ section.title }}{% endif %}{% endblock %}
+{% block head %}
+  {{ block.super }}
+  {% if questions and not preview %}{% include "questions/_report_dialog.html" %}{% endif %}
+{% endblock %}
 {% block course_scripts %}
   {% if current %}<script src="{% course_asset 'courses/practice.js' %}" defer></script>{% endif %}
   {% if current.content_blocks %}

@@ -92,8 +92,8 @@ def unit_mastery(student, lesson, questions=None):
     best_scores = {}
     submissions = 0
     rows = (_current_answers(questions.keys()).filter(student=student).order_by("created_at", "pk")
-            .values_list("question_id", "question_revision", "status", "score"))
-    for question_id, revision, status, score in rows.iterator():
+            .values_list("question_id", "question_revision", "status", "score", "grading_retry_at"))
+    for question_id, revision, status, score, retry_at in rows.iterator():
         if revision != questions[question_id].revision:
             continue
         submissions += 1
@@ -104,7 +104,7 @@ def unit_mastery(student, lesson, questions=None):
                 first_reviews.append(questions[question_id].position)
             elif status not in GRADED_STATUSES:
                 pending_first_ids.add(question_id)
-                if status == LessonAnswer.Status.ERROR:
+                if status == LessonAnswer.Status.ERROR or retry_at:
                     first_rechecks.append(questions[question_id].position)
         if earned is not None:
             best_scores[question_id] = max(best_scores.get(question_id, 0), earned)

@@ -13,6 +13,7 @@ INSTALLED_APPS = [
     "question_engine",
     "exams.apps.ExamsConfig",
     "courses.apps.CoursesConfig",
+    "tapsyrma.reports",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",

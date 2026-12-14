@@ -11,7 +11,6 @@ from django.utils import timezone
 
 from courses.models import Course, Section
 
-from .ai import ManualReviewRequired
 from .fixed_questions import validate_stored_questions
 from .grading import grade_attempt
 from .models import Attempt, Exam, GradeAppeal, Invitation, SharedCode, Student
@@ -335,10 +334,15 @@ class ImportedAssessmentTests(TestCase):
             invitation=invitation, status=Attempt.Status.PENDING, question_ids=[clone.pk],
             answers={str(clone.pk): "Sample answer"}, submitted_at=timezone.now(),
         )
-        with patch("exams.grading.grade_open", side_effect=ManualReviewRequired("Ambiguous response.")):
+        with patch("exams.ai.structured_response", side_effect=[
+            {"needs_review": True, "criteria": [], "route": ""},
+            {"route": "", "criteria": [{"score": 1, "evidence": "Sample"}, {"score": 0, "evidence": ""}]},
+        ]) as grader:
             grade_attempt(attempt)
+        self.assertEqual(grader.call_count, 2)
         self.assertEqual(attempt.status, Attempt.Status.DONE)
-        self.assertTrue(GradeAppeal.objects.filter(attempt=attempt, question=clone, status="pending").exists())
+        self.assertEqual(attempt.score, 1)
+        self.assertFalse(GradeAppeal.objects.filter(attempt=attempt).exists())
         self.client.force_login(user)
         result_url = reverse("exam_result_history", args=[attempt.pk])
         exam.published = False
@@ -360,4 +364,4 @@ class ImportedAssessmentTests(TestCase):
         released = self.client.get(result_url)
         self.assertContains(released, "PRIVATE model answer")
         self.assertNotContains(released, "teacher-provenance")
-        self.assertContains(self.client.get(reverse("enter")), "Provisional score")
+        self.assertNotContains(self.client.get(reverse("enter")), "Provisional score")

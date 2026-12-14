@@ -1,0 +1,29 @@
+{% load course_assets %}
+<link rel="stylesheet" href="{% course_asset 'questions/report.css' %}">
+<script defer src="{% course_asset 'questions/report.js' %}"></script>
+<template data-report-template>
+  <dialog class="question-report-dialog" data-report-dialog aria-labelledby="report-title" aria-describedby="report-context">
+    <form method="dialog">
+      {% csrf_token %}
+      <h2 id="report-title">Report a problem</h2>
+      <p id="report-context">Question <span data-report-number></span><span data-report-timer hidden> · The timer keeps running.</span></p>
+      <div data-report-fields>
+        <label for="report-category">What went wrong?</label>
+        <select id="report-category" name="category" required autofocus>
+          <option value="" disabled selected>Choose a problem</option>
+          <option value="wording">Unclear or incorrect question</option>
+          <option value="grading">Grading issue</option>
+          <option value="display">Display or input issue</option>
+          <option value="other">Something else</option>
+        </select>
+        <label for="report-comment">Details (optional)</label>
+        <textarea id="report-comment" name="comment" rows="3" maxlength="1000" placeholder="Describe the problem without including personal details."></textarea>
+      </div>
+      <p data-report-status role="status"></p>
+      <div class="question-report-actions">
+        <button type="button" data-report-close>Cancel</button>
+        <button type="submit">Send report</button>
+      </div>
+    </form>
+  </dialog>
+</template>

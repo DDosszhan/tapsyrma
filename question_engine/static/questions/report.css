@@ -1,0 +1,72 @@
+/* Small glyph, roomy target. Keep the question label and its flag together. */
+.question-number { display: inline-flex; align-items: center; }
+button.question-report {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: -6px 0 -6px 3px;
+  vertical-align: middle;
+  color: #68798d;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.can-report-question button.question-report { display: inline-flex; }
+button.question-report:is(:hover, :focus-visible) { background: #eef4fc; color: #174d90; }
+@media (pointer: coarse) {
+  button.question-report { width: 44px; height: 44px; margin-block: -11px; }
+}
+.question-report-dialog {
+  box-sizing: border-box;
+  width: min(25rem, calc(100% - 28px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid #d6dfe9;
+  border-radius: 16px;
+  color: #182b40;
+  background: white;
+  font: 1rem/1.5 system-ui, sans-serif;
+  box-shadow: 0 18px 60px #17375e30;
+}
+.question-report-dialog::backdrop { background: #12233866; }
+.question-report-dialog h2 { margin: 0; font-size: 1.25rem; }
+.question-report-dialog p { margin: 4px 0 0; color: #526373; font-size: .94rem; }
+.question-report-dialog [data-report-status]:not(:empty) { margin-top: 16px; }
+.question-report-dialog [data-report-status].error { color: #a12b36; }
+.question-report-dialog label { display: block; margin: 16px 0 6px; font-weight: 600; }
+.question-report-dialog :is(select, textarea) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 9px;
+  border: 1px solid #98a8bb;
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  background: white;
+  resize: vertical;
+}
+.question-report-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.question-report-dialog button {
+  padding: 9px 14px;
+  min-height: 44px;
+  border: none;
+  background: #174d90;
+  border-radius: 8px;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.question-report-dialog [data-report-close] { background: #eef4fc; color: #17375e; }
+.question-report-dialog button:disabled { opacity: .65; cursor: wait; }
+button.question-report:focus-visible, .question-report-dialog :focus-visible {
+  outline: 3px solid #245bb3;
+  outline-offset: 2px;
+}
