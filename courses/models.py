@@ -439,6 +439,18 @@ class LessonAnswer(models.Model):
     def reviewed_by_teacher(self):
         return self.review_reason == self.TEACHER_REVIEWED
 
+    @property
+    def explanation_parts(self):
+        """Split the two-part grading response without rewriting earlier free-form feedback."""
+        text = self.explanation.strip()
+        prefix = "Why marks were lost:"
+        if not text.startswith(prefix):
+            return None
+        reason, _, next_step = text[len(prefix):].partition("\nFor full marks:")
+        if reason.strip() and next_step.strip():
+            return {"reason": reason.strip(), "next_step": next_step.strip()}
+        return None
+
     @classmethod
     def first_mastery_answers(cls):
         """Original responses only, including ones superseded by a later attempt."""
@@ -461,7 +473,10 @@ class LessonAnswer(models.Model):
         waiting_for_explanation = self.explanation_status in (
             self.ExplanationStatus.PENDING, self.ExplanationStatus.GENERATING,
         )
-        return not waiting_for_explanation or self.question.kind != LessonQuestion.Kind.OPEN
+        if not waiting_for_explanation or self.question.kind != LessonQuestion.Kind.OPEN:
+            return True
+        return (self.status in (self.Status.CORRECT, self.Status.INCORRECT)
+                and self.score is not None and self.question.has_portable_marking)
 
 
 class ReviewProgress(models.Model):

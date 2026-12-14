@@ -93,8 +93,11 @@ class PortableMarkingTests(SimpleTestCase):
             {"score": 0, "evidence": ""}, {"score": 1, "evidence": "other words"},
             {"score": 1, "evidence": "less testing"}, {"score": 1, "evidence": "already verified"},
         ]}
-        result = grade_open(question, "other words; less testing because the library is already verified")
+        # Lessons can publish the valid mark before preparing an explanation of the adjusted total.
+        result = grade_open(question, "other words; less testing because the library is already verified",
+                            defer_feedback=True)
         self.assertEqual((result["score"], result["criteria"]), (2, [0, 0, 1, 1]))
+        self.assertEqual((result["feedback"], result["suggestion"]), ("", ""))
         self.assertNotIn("Teacher-only", str(result))
         self.assertNotIn("private model answer", str(result))
         api.return_value["criteria"][3]["evidence"] = "answer fragment not present"
@@ -132,7 +135,8 @@ class PortableMarkingTests(SimpleTestCase):
         api.side_effect = [
             {"needs_review": True, "route": "", "criteria": [
                 {"score": 1, "evidence": "reused"}, {"score": 1, "evidence": "testing"}]},
-            {"route": "", "criteria": [
+            {"route": "", "feedback": "You explained prior testing but repeated that reason.",
+             "suggestion": "Explain a separate benefit for the developer.", "criteria": [
                 {"score": 1, "evidence": "already tested"}, {"score": 0, "evidence": ""}]},
         ]
         grade = grade_open(question, "The reused component is already tested. More testing.")
@@ -151,7 +155,9 @@ class PortableMarkingTests(SimpleTestCase):
                                    interaction={"grading_rule": "Credit a clear explanation."})
         api.side_effect = [
             {"needs_review": False, "route": "", "criteria": [{"score": 1, "evidence": "absent quote"}]},
-            {"route": "", "criteria": [{"score": 0, "evidence": ""}]},
+            {"route": "", "feedback": "A label alone does not describe what happens.",
+             "suggestion": "Describe the stages of the process in order.",
+             "criteria": [{"score": 0, "evidence": ""}]},
         ]
         grade = grade_open(question, "A label")
         self.assertEqual(grade["score"], 0)

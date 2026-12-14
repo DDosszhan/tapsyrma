@@ -315,6 +315,47 @@ class ImportedAssessmentTests(TestCase):
         self.assertNotContains(result, "PRIVATE")
         self.assertNotContains(result, 'class="result-score"')
 
+    def test_assessment_advice_is_saved_but_private_until_release(self):
+        exam = self.publish_for_student()
+        self.client.post(self.entry)
+        attempt = Attempt.objects.get(invitation__student=self.learner)
+        key = str(attempt.question_ids[0])
+        self.client.post(reverse("exam_submit"), {"attempt_id": attempt.pk, "q_" + key: "Reusable code."})
+        attempt.refresh_from_db()
+        grade = {
+            "score": 1, "criteria": [1, 0], "explanation": "Awarded 1 of 2 marks.",
+            "feedback": "You identified <reuse> but did not explain its benefit.",
+            "suggestion": "Explain which work the developer can skip.",
+            "review_reason": "Private grading trace",
+        }
+        with patch("exams.grading.grade_open", return_value=grade):
+            grade_attempt(attempt)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.grades[key]["feedback"], grade["feedback"])
+        self.assertEqual(attempt.grades[key]["suggestion"], grade["suggestion"])
+        url = reverse("exam_result_history", args=[attempt.pk])
+        for published in (True, False):
+            exam.published = published
+            exam.save(update_fields=["published"])
+            hidden = self.client.get(url)
+            self.assertNotContains(hidden, "You identified")
+            self.assertNotContains(hidden, grade["suggestion"])
+            self.assertNotContains(hidden, "PRIVATE")
+
+        exam.answers_released = True
+        exam.save(update_fields=["answers_released"])
+        released = self.client.get(url)
+        self.assertContains(released, "You identified &lt;reuse&gt;", count=1)
+        self.assertContains(released, grade["suggestion"], count=1)
+        self.assertNotContains(released, grade["explanation"])
+        self.assertNotContains(released, grade["review_reason"])
+        self.assertNotContains(released, "teacher-provenance")
+        self.assertNotContains(released, self.keys[0]["grading_rule"])
+        self.assertIn("no-store", released.headers["Cache-Control"])
+        exam.answers_released = False
+        exam.save(update_fields=["answers_released"])
+        self.assertNotContains(self.client.get(url), grade["suggestion"])
+
     def test_fixed_copy_keeps_model_and_feedback_requires_teacher_release(self):
         exam = self.import_exam()
         # An isolated test deliberately starts an exam to exercise the live attempt flow.
@@ -332,11 +373,13 @@ class ImportedAssessmentTests(TestCase):
         self.assertEqual(clone.interaction["marking_model"], self.keys[0]["marking_model"])
         attempt = Attempt.objects.create(
             invitation=invitation, status=Attempt.Status.PENDING, question_ids=[clone.pk],
-            answers={str(clone.pk): "Sample answer"}, submitted_at=timezone.now(),
+            answers={str(clone.pk): "Reuse existing code."}, submitted_at=timezone.now(),
         )
         with patch("exams.ai.structured_response", side_effect=[
-            {"needs_review": True, "criteria": [], "route": ""},
-            {"route": "", "criteria": [{"score": 1, "evidence": "Sample"}, {"score": 0, "evidence": ""}]},
+            {"needs_review": True, "criteria": [], "route": "", "feedback": "", "suggestion": ""},
+            {"route": "", "criteria": [{"score": 1, "evidence": "Reuse existing code"}, {"score": 0, "evidence": ""}],
+             "feedback": "You identified code reuse but did not explain how it benefits a developer.",
+             "suggestion": "Describe what the developer no longer needs to write."},
         ]) as grader:
             grade_attempt(attempt)
         self.assertEqual(grader.call_count, 2)
@@ -350,6 +393,8 @@ class ImportedAssessmentTests(TestCase):
         unreleased = self.client.get(result_url)
         self.assertContains(unreleased, "after your teacher releases them")
         self.assertNotContains(unreleased, "PRIVATE")
+        self.assertNotContains(unreleased, "You identified code reuse")
+        self.assertNotContains(unreleased, "Describe what the developer")
         self.assertNotContains(unreleased, "points")
         self.assertContains(self.client.get(reverse("history")), "Awaiting release")
         home = self.client.get(reverse("enter"))
@@ -363,5 +408,7 @@ class ImportedAssessmentTests(TestCase):
         exam.save(update_fields=["answers_released"])
         released = self.client.get(result_url)
         self.assertContains(released, "PRIVATE model answer")
+        self.assertContains(released, "You identified code reuse", count=1)
+        self.assertContains(released, "Describe what the developer", count=1)
         self.assertNotContains(released, "teacher-provenance")
         self.assertNotContains(self.client.get(reverse("enter")), "Provisional score")

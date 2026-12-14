@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from exams.ai import grade_open, structured_response
+from exams.ai import explain_portable_grade, grade_open, structured_response
 from exams.grading_queue import retry_fields
 
 from .models import Lesson, LessonAnswer, LessonProgress, LessonQuestion
@@ -36,6 +36,10 @@ def sync_lesson_completion(student_id, lesson_id):
     elif not complete and progress.completed_at is not None:
         progress.completed_at = None
         progress.save(update_fields=["completed_at"])
+
+
+def format_open_feedback(feedback, suggestion):
+    return f"Why marks were lost: {feedback}\nFor full marks: {suggestion}"
 
 
 def check_answer(answer):
@@ -70,7 +74,7 @@ def check_answer(answer):
                 stem=question.prompt, rubric=question.marking_rows(), model_answer=question.model_answer,
                 points=question.points, image=None, requires_image=False, interaction=question.interaction,
             )
-            grade = grade_open(exam_question, answer.answer)
+            grade = grade_open(exam_question, answer.answer, defer_feedback=True)
             if grade.get("review_pending"):
                 raise ValidationError("An automatic mark is still needed.")
         except ValidationError:
@@ -85,7 +89,7 @@ def check_answer(answer):
                 feedback = grade.get("feedback", "").strip()
                 suggestion = grade.get("suggestion", "").strip()
                 if feedback and suggestion:
-                    answer.explanation = f"Why marks were lost: {feedback}\nNext step: {suggestion}"
+                    answer.explanation = format_open_feedback(feedback, suggestion)
                     answer.explanation_status = LessonAnswer.ExplanationStatus.READY
                 else:
                     answer.explanation_status = LessonAnswer.ExplanationStatus.PENDING
@@ -104,6 +108,17 @@ EXPLANATION_SCHEMA = {"type": "object", "properties": {"explanation": {"type": "
                       "required": ["explanation"], "additionalProperties": False}
 
 
+def portable_explanation(answer):
+    question = answer.question
+    scores = answer.criteria_scores
+    if (not isinstance(scores, list) or len(scores) != len(question.rubric)
+            or any(type(mark) is not int or not 0 <= mark <= row["points"]
+                   for mark, row in zip(scores, question.rubric))
+            or sum(scores) != answer.score or answer.score >= question.points):
+        raise ValidationError("The saved marks cannot support an explanation.")
+    return format_open_feedback(*explain_portable_grade(question, answer.answer, scores))
+
+
 def explain_answer(answer):
     job = LessonAnswer.objects.filter(pk=answer.pk, status=answer.status,
                                       explanation_status=answer.explanation_status,
@@ -114,10 +129,11 @@ def explain_answer(answer):
         job.update(explanation_status=LessonAnswer.ExplanationStatus.NONE)
         return
     if question.has_portable_marking:
-        job.exclude(review_reason=LessonAnswer.TEACHER_REVIEWED).update(
-            explanation="Compare each claim with the question and add a specific explanation where needed.",
-            explanation_status=LessonAnswer.ExplanationStatus.READY,
-        )
+        explanation = portable_explanation(answer)
+        job.filter(question__active=True, question__revision=answer.question_revision,
+                   score=answer.score, criteria_scores=answer.criteria_scores,
+                   review_reason=answer.review_reason).update(
+            explanation=explanation, explanation_status=LessonAnswer.ExplanationStatus.READY)
         return
     if question.kind == LessonQuestion.Kind.MCQ:
         correct_answer = question.options[question.correct_option - 1]

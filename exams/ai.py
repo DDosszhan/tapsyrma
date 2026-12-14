@@ -1,5 +1,6 @@
 """Structured OpenAI calls; all model output is validated before it is stored."""
 import json
+import logging
 import os
 import re
 import urllib.error
@@ -8,10 +9,13 @@ import urllib.request
 from django.core.exceptions import ValidationError
 from question_engine.marking import PORTABLE_OPEN_FIELDS, score_marking_model, validate_open_interaction
 
+from .feedback import FEEDBACK_INSTRUCTIONS, explanation_context, read_feedback
 from .fixed_questions import normalize_question
 from .models import Exam, ExamQuestionRule, Question
 from .trace_answers import format_trace_answer, is_trace_question, trace_memory_address
 from .part_answers import format_parts_answer, is_parts_question
+
+logger = logging.getLogger(__name__)
 
 
 def _object(properties):
@@ -34,17 +38,16 @@ def _question_schema(kind):
 QUESTION_SCHEMA = _object({"questions": {"type": "array", "items": {
     "anyOf": [_question_schema("mcq"), _question_schema("open")],
 }}})
+FEEDBACK_SCHEMA = _object({"feedback": {"type": "string"}, "suggestion": {"type": "string"}})
 GRADE_SCHEMA = _object({
     "criteria": {"type": "array", "items": _object({
         "score": {"type": "integer"}, "evidence": {"type": "string"},
     })},
     "needs_review": {"type": "boolean"},
-    "feedback": {"type": "string"},
-    "suggestion": {"type": "string"},
+    **FEEDBACK_SCHEMA["properties"],
 })
 PORTABLE_GRADE_SCHEMA = _object({
-    "criteria": GRADE_SCHEMA["properties"]["criteria"],
-    "needs_review": {"type": "boolean"},
+    **GRADE_SCHEMA["properties"],
     "route": {"type": "string"},
 })
 MARKING_SCHEME_SCHEMA = _object({
@@ -266,6 +269,14 @@ def _has_grader_instructions(answer):
                      r"|system override|^\s*(?:system|developer|assistant)\s*:", answer)
 
 
+def _subject_text(answer):
+    """Apply the same instruction filtering to grading and later explanations."""
+    if not _has_grader_instructions(answer):
+        return answer
+    parts = re.split(r"(?<=[.!?])\s+|\n+", answer)
+    return "\n".join(part for part in parts if not _has_grader_instructions(part))
+
+
 def _automatic_mark(name, schema, instructions, data, validate):
     """Only a complete, evidence-backed result can become a grade."""
     model = os.environ.get("OPENAI_GRADING_MODEL", "gpt-6.1-sol")
@@ -298,6 +309,27 @@ def _automatic_mark(name, schema, instructions, data, validate):
                 raise
 
 
+def explain_portable_grade(question, answer, scores):
+    """Only request prose. The persisted score and evidence are immutable here."""
+    answer = _subject_text(answer)
+    if not answer.strip():
+        raise ValidationError("No subject answer to explain.")
+    instructions = (
+        "Explain an already graded school response. The supplied awarded marks in rubric order "
+        "are final, after any caps and dependencies. Never regrade, assign new marks, or infer "
+        "that every uncredited alternative is required. Only use the one supported route."
+    )
+    result = structured_response(
+        "explain_open_grade", FEEDBACK_SCHEMA, instructions + FEEDBACK_INSTRUCTIONS,
+        json.dumps(explanation_context(question, answer, scores), ensure_ascii=False),
+        model=os.environ.get("OPENAI_GRADING_MODEL", "gpt-6.1-sol"),
+    )
+    feedback = read_feedback(question, result)
+    if not feedback:
+        raise ValidationError("AI did not return a suitable explanation.")
+    return feedback
+
+
 def _grade_portable_open(question, answer, interaction):
     criteria = question.rubric
     try:
@@ -323,12 +355,12 @@ def _grade_portable_open(question, answer, interaction):
         "Infer a route from the reasoning, never from a route name alone. Return an empty string if none applies."
     )
     data = {
-        "question": question.stem, "student_answer": answer, "rubric": criteria,
+        "question": question.stem, "student_answer": answer, "rubric": criteria, "maximum": question.points,
         "example_answer": question.model_answer, "grading_rule": interaction["grading_rule"],
         "marking_model": marking_model,
     }
     return _automatic_mark(
-        "portable_rubric_evidence", PORTABLE_GRADE_SCHEMA, instructions, data,
+        "portable_rubric_evidence", PORTABLE_GRADE_SCHEMA, instructions + FEEDBACK_INSTRUCTIONS, data,
         lambda result, model: _portable_result(question, answer, marking_model, result, model),
     )
 
@@ -356,25 +388,24 @@ def _portable_result(question, answer, marking_model, result, model):
         if len(claims) != len(set(claims)):
             raise ManualReviewRequired("The same evidence was used for two distinct claims; teacher review is required.")
     try:
-        scores = score_marking_model(marking_model, criteria, question.points, scores, route=result["route"])
+        awarded = score_marking_model(marking_model, criteria, question.points, scores, route=result["route"])
     except ValueError as exc:
         raise ManualReviewRequired(str(exc)) from exc
-    earned = sum(scores)
+    earned = sum(awarded)
+    # An explanation written for marks the server changed could contradict the actual grade.
+    feedback = read_feedback(question, result) if earned < question.points and awarded == scores else None
+    reason, step = feedback or ("", "")
     return {
-        "score": earned, "criteria": scores,
+        "score": earned, "criteria": awarded,
         "explanation": f"Awarded {earned} of {question.points} marks.",
-        "feedback": "Earned marks reflect the evidence in your response." if earned < question.points else "",
-        "suggestion": "Compare each claim with what the question asks and add a specific explanation where needed."
-                      if earned < question.points else "",
+        "feedback": reason, "suggestion": step,
         "model": model, "grading_version": "semantic-portable-v1",
     }
 
 
-def grade_open(question, answer):
-    if isinstance(answer, str) and _has_grader_instructions(answer):
-        # Exclude attempts to control the grader while keeping independent subject answers.
-        parts = re.split(r"(?<=[.!?])\s+|\n+", answer)
-        answer = "\n".join(part for part in parts if not _has_grader_instructions(part))
+def grade_open(question, answer, *, defer_feedback=False):
+    if isinstance(answer, str) and answer.strip():
+        answer = _subject_text(answer)
         if not answer.strip():
             return {"score": 0, "criteria": [0] * len(question.rubric),
                     "explanation": "No subject answer was given.",
@@ -419,7 +450,15 @@ def grade_open(question, answer):
     if isinstance(interaction, dict) and PORTABLE_OPEN_FIELDS & interaction.keys():
         if entered_values is not None:
             raise ManualReviewRequired("This authored question requires a written response.")
-        return _grade_portable_open(question, answer, interaction)
+        grade = _grade_portable_open(question, answer, interaction)
+        # Course workers can explain a stored mark asynchronously. Exams have no separate queue.
+        if not defer_feedback and answer.strip() and grade["score"] < question.points and not grade.get("feedback"):
+            try:
+                grade["feedback"], grade["suggestion"] = explain_portable_grade(question, answer, grade["criteria"])
+            except Exception as exc:
+                # A failed explanation must never invalidate or change an earned mark.
+                logger.warning("Exam explanation unavailable (%s).", type(exc).__name__)
+        return grade
     # For an exact base conversion, leading zeroes represent the same number.
     match = re.fullmatch(r"Convert the (?:denary|decimal) number (\d+) to binary\.?\s*(?:\[\d+\])?",
                          question.stem.strip(), re.I)

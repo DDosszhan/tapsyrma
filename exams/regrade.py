@@ -93,6 +93,9 @@ def process_regrade_job(job):
             else:
                 _wait_for_live_grading()
                 grade = _fresh_grade(question, answer)
+                if (old_grade and old_grade.get("feedback_version") == 1 and grade["score"] < question.points
+                        and grade.get("feedback") and grade.get("suggestion")):
+                    grade["feedback_version"] = 1
             candidate[key] = grade
             RegradeJob.objects.filter(pk=job.pk, status=RegradeJob.Status.GRADING).update(
                 candidate_grades=candidate)

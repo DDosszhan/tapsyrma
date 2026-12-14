@@ -119,9 +119,10 @@
             </div>
 
             {% if show_marking_details or show_grading_feedback and item.grade %}
-              {% if item.grade.explanation %}
-                <p><strong>Grading explanation:</strong> {{ item.grade.explanation|linebreaksbr }}</p>
-              {% endif %}
+              {% for label, text in item.grading_notes %}
+                <h3>{{ label }}</h3>
+                <p>{{ text|linebreaksbr }}</p>
+              {% endfor %}
               {% if item.display_rubric %}
                 <h3>Marking criteria</h3>
                 <ul>

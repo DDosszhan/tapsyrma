@@ -33,6 +33,9 @@ def grade_attempt(attempt):
             grade = grade_open(question, answer)
             if grade.get("review_pending"):
                 raise ValueError("An automatic mark is still needed.")
+            if grade["score"] < question.points and grade.get("feedback") and grade.get("suggestion"):
+                # Only new submissions opt in. Older stored comments remain private.
+                grade = {**grade, "feedback_version": 1}
         # Save each result so a later API failure does not repeat paid grading calls.
         with transaction.atomic():
             locked = Attempt.objects.select_for_update().get(pk=attempt.pk)

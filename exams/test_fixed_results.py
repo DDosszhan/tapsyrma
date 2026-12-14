@@ -116,6 +116,61 @@ class FixedResultTests(TestCase):
         self.assertContains(result, "Stored private model answer")
         self.assertContains(result, "Private teacher appeal note")
 
+    def test_accepted_appeal_releases_the_teacher_note_only_once(self):
+        grade = {"score": 1, "criteria": [1], "explanation": "Original automatic grade."}
+        attempt = Attempt.objects.create(
+            invitation=self.invitation, question_ids=[self.question.pk],
+            answers={str(self.question.pk): "My response"}, grades={str(self.question.pk): grade},
+            score=1, status=Attempt.Status.DONE)
+        appeal = GradeAppeal.objects.create(
+            attempt=attempt, question=self.question, student_reason="Please check my score.", original_grade=grade)
+        self.client.force_login(self.exam.created_by)
+        note = "Your second step also earned credit."
+        decision = self.client.post(f"/admin/exams/gradeappeal/{appeal.pk}/change/", {
+            "decision": "accepted", "criterion_scores": "2", "teacher_note": note,
+        })
+        self.assertEqual(decision.status_code, 302)
+        self.exam.published = False
+        self.exam.save(update_fields=["published"])
+        self.client.force_login(self.user)
+        url = f"/exam/result/{attempt.pk}/"
+        closed = self.client.get(url)
+        self.assertContains(closed, "2 / 2.00 points")
+        self.assertNotContains(closed, note)
+        self.exam.answers_released = True
+        self.exam.save(update_fields=["answers_released"])
+        released = self.client.get(url)
+        self.assertContains(released, note, count=1)
+        self.assertNotContains(released, grade["explanation"])
+
+    def test_released_advice_skips_repeated_empty_and_legacy_lines(self):
+        self.exam.published = False
+        self.exam.save(update_fields=["published"])
+        grade = {"score": 1, "criteria": [1], "explanation": "Partial answer.",
+                 "feedback": "Connect each step.", "suggestion": "  connect each STEP.  "}
+        attempt = Attempt.objects.create(
+            invitation=self.invitation, question_ids=[self.question.pk],
+            answers={str(self.question.pk): "My response"}, grades={str(self.question.pk): grade},
+            score=1, status=Attempt.Status.DONE)
+        self.client.force_login(self.user)
+        url = f"/exam/result/{attempt.pk}/"
+        self.assertNotContains(self.client.get(url), "Connect each step.")
+        self.exam.answers_released = True
+        self.exam.save(update_fields=["answers_released"])
+        # No newly exposed AI notes for work graded before the feature was enabled.
+        self.assertNotContains(self.client.get(url), grade["feedback"])
+        grade["feedback_version"] = 1
+        attempt.save(update_fields=["grades"])
+        released = self.client.get(url)
+        self.assertContains(released, grade["feedback"], count=1)
+        self.assertNotContains(released, "<h3>Next step</h3>")
+        grade.update(feedback=" ", suggestion={"internal": "private"})
+        attempt.save(update_fields=["grades"])
+        result = self.client.get(url)
+        self.assertContains(result, grade["explanation"], count=1)
+        self.assertNotContains(result, "<h3>Feedback</h3>")
+        self.assertNotContains(result, "<h3>Next step</h3>")
+
     def test_uncertain_ai_grade_waits_for_retry_without_a_fake_zero_or_ticket(self):
         attempt = Attempt.objects.create(
             invitation=self.invitation, question_ids=[self.question.pk],

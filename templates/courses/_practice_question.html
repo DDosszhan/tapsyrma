@@ -63,9 +63,23 @@
           {% elif answer.status == 'pending' or answer.status == 'grading' %}
             <p{% if unit_design %} class="unit-wait"{% endif %}><strong>Your answer is being graded…</strong></p>
           {% endif %}
+          {% if answer.status == 'incorrect' and not answer.reviewed_by_teacher and answer.explanation_status == 'ready' %}
+            {% with parts=answer.explanation_parts %}
+              <details class="practice-explanation{% if parts %} practice-personal-feedback{% endif %}"{% if question.kind == 'open' %} open{% endif %}>
+                {% if parts %}
+                  <summary>Why marks were lost</summary>
+                  <p>{{ parts.reason|linebreaksbr }}</p>
+                  <p><strong>For full marks</strong><br>{{ parts.next_step|linebreaksbr }}</p>
+                {% else %}
+                  <summary>Why marks were lost and what to try next</summary>
+                  {{ answer.explanation|linebreaks }}
+                {% endif %}
+              </details>
+            {% endwith %}
+          {% endif %}
           {% if answer.status == 'correct' or answer.status == 'incorrect' %}
             {% if question.metadata.portable_key.feedback %}
-              <details class="practice-explanation"{% if unit_design and answer.status == 'incorrect' %} open{% endif %}>
+              <details class="practice-explanation"{% if unit_design and answer.status == 'incorrect' and question.kind != 'open' %} open{% endif %}>
                 <summary>Question feedback</summary>
                 {{ question.metadata.portable_key.feedback|linebreaks }}
               </details>
@@ -88,13 +102,8 @@
             {% if unit_design %}</details>{% endif %}
           </div>
           {% endif %}
-          {% if answer.status == 'incorrect' and not answer.reviewed_by_teacher %}
-            {% if answer.explanation_status == 'ready' %}
-              <details class="practice-explanation"{% if question.kind == 'open' %} open{% endif %}>
-                <summary>Why marks were lost and what to try next</summary>
-                {{ answer.explanation|linebreaks }}
-              </details>
-            {% elif answer.explanation_status == 'pending' or answer.explanation_status == 'generating' %}
+          {% if answer.status == 'incorrect' and not answer.reviewed_by_teacher and answer.explanation_status != 'ready' %}
+            {% if answer.explanation_status == 'pending' or answer.explanation_status == 'generating' %}
               <p{% if unit_design %} class="unit-wait"{% endif %}>AI is preparing an explanation…</p>
             {% else %}
               {% if answer.explanation_status == 'error' %}<p>The explanation could not be prepared. You can try again.</p>{% endif %}

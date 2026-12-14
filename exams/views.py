@@ -491,7 +491,30 @@ def _auto_review_pending(appeal, grade):
                      or appeal.student_reason.startswith(AUTO_REVIEW_REASON)))
 
 
+def _grading_notes(question, grade, appeal, *, include_advice):
+    """Present only student-facing fields, skipping boilerplate in older grades."""
+    # Accepted appeals also store the teacher's note in the corrected grade.
+    # Only the appeal block may show that note, under the answer release policy.
+    if not grade or (appeal and appeal.status == GradeAppeal.Status.ACCEPTED):
+        return []
+    fields = [("explanation", "Grading explanation")]
+    if include_advice and grade.get("feedback_version") == 1 and not grade.get("review_pending"):
+        fields.extend([("feedback", "Feedback"), ("suggestion", "Next step")])
+    seen = {f"awarded {grade['score']} of {question.points} marks."} if len(fields) > 1 else set()
+    notes = []
+    for field, label in fields:
+        text = grade.get(field)
+        if not isinstance(text, str) or not text.strip():
+            continue
+        key = " ".join(text.casefold().split())
+        if key not in seen:
+            notes.append((label, text.strip()))
+            seen.add(key)
+    return notes
+
+
 @login_required
+@never_cache
 def result(request, attempt_id=None):
     if attempt_id is None:
         invitation = _invitation(request)
@@ -511,6 +534,12 @@ def result(request, attempt_id=None):
         return render(request, "exams/result.html", {
             "attempt": attempt, "exam": exam, "awaiting_release": True, "chapter": _assessment_chapter(invitation),
         })
+    show_marking_details = exam.mode != Exam.Mode.FIXED or exam.answers_released
+    # Rubrics and grading explanations can reveal the answers to a shared exam.
+    show_grading_feedback = show_marking_details or (
+        attempt.status == Attempt.Status.DONE and not exam.published
+        and not _running_attempts().filter(invitation__exam=exam).exists()
+    )
     appeals = {appeal.question_id: appeal for appeal in attempt.appeals.all()}
     pending_review_count = sum(appeal.status == GradeAppeal.Status.PENDING for appeal in appeals.values())
     items = []
@@ -568,6 +597,10 @@ def result(request, attempt_id=None):
                       "answer_rows": answer_rows,
                       "correct_rows": correct_rows,
                       "grade": grade,
+                      "grading_notes": _grading_notes(
+                          q, grade, question_appeal,
+                          include_advice=show_marking_details and attempt.status == Attempt.Status.DONE,
+                      ) if show_grading_feedback else [],
                       "display_rubric": grade.get("rubric_snapshot", q.rubric) if grade else q.rubric,
                       "display_model_answer": grade.get("model_answer_snapshot", q.model_answer) if grade else q.model_answer,
                       "criteria": zip(grade.get("rubric_snapshot", q.rubric), grade["criteria"]) if grade else [],
@@ -576,13 +609,6 @@ def result(request, attempt_id=None):
                       "auto_pending": auto_pending,
                       "can_add_note": attempt.status == Attempt.Status.DONE and auto_pending
                                       and not question_appeal.student_note})
-    exam = invitation.exam
-    show_marking_details = exam.mode != Exam.Mode.FIXED or exam.answers_released
-    # Rubrics and grading explanations can reveal the answers to a shared exam.
-    show_grading_feedback = show_marking_details or (
-        attempt.status == Attempt.Status.DONE and not exam.published
-        and not _running_attempts().filter(invitation__exam=exam).exists()
-    )
     return render(request, "exams/result.html", {
         "attempt": attempt,
         "items": items,
