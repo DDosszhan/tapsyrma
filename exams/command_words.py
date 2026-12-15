@@ -1,4 +1,5 @@
 """Interpret the task in an open question, independently of the learner's response."""
+import json
 import re
 
 
@@ -56,3 +57,38 @@ def command_guidance(stem):
         + " Match any feedback to these requirements. Do not demand extra detail for an already adequate "
           "point. If only the number of distinct points is short, ask for the missing ones."
     )
+
+
+def portable_evidence_guidance(stem, grading_rule):
+    """Interpret the author's semantic marking options without interpolating private text."""
+    try:
+        rule = json.loads(grading_rule)
+    except (ValueError, TypeError):
+        return ""  # Older chapters use prose rules.
+    partial = rule.get("partial_marking") if isinstance(rule, dict) else None
+    if not isinstance(partial, dict) or partial.get("semantic_equivalence_allowed") is not True:
+        return ""
+    if partial.get("rule") == "independent" and "explain" in command_words(stem):
+        return (
+            " For each independent one-mark point, look for the core action or link in context. "
+            "The example and expanded rubric illustrate that point, not a checklist of every detail. "
+            "For a HOW or stages question, a concise ordered sequence of actions can itself explain "
+            "the process. Credit each stated stage even if the actor, purpose, source or handover is "
+            "implicit in adjacent stages. A list of labels alone is insufficient. "
+            "A purely presentational change with a stated benefit already implies the underlying "
+            "operation is unchanged. Do not require repeating a constraint met by the answer. "
+            "Read both branches of a decision together. A brief otherwise clause continuing the "
+            "current activity implies a deferred request stays pending unless the answer says otherwise. "
+            "For a WHY question still require a reason. Never infer a separate missing step from "
+            "a later benefit, award facts from the question alone, or overlook contradictions."
+        )
+    if (partial.get("rule") == "category_limited"
+            and partial.get("explanation_requires_matching_feature") is True):
+        return (
+            " Distinguish a named feature from a description of what it does. "
+            "For a name mark quote a specific technical name or recognised short synonym. "
+            "A generic effect or activity, such as providing formatting, is description evidence "
+            "only. Do not guess the name from the effect. Record any unmatched description in "
+            "its description row only. The server checks its name dependency before awarding marks."
+        )
+    return ""

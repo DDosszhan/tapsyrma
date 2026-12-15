@@ -9,7 +9,7 @@ import urllib.request
 from django.core.exceptions import ValidationError
 from question_engine.marking import PORTABLE_OPEN_FIELDS, score_marking_model, validate_open_interaction
 
-from .command_words import command_guidance
+from .command_words import command_guidance, portable_evidence_guidance
 from .feedback import FEEDBACK_INSTRUCTIONS, explanation_context, read_feedback
 from .fixed_questions import normalize_question
 from .models import Exam, ExamQuestionRule, Question
@@ -343,13 +343,18 @@ def _grade_portable_open(question, answer, interaction):
                 "grading_version": "semantic-portable-v1"}
 
     marking_model = interaction.get("marking_model")
+    guidance = portable_evidence_guidance(question.stem, interaction["grading_rule"])
+    version = "semantic-portable-v2" if guidance else "semantic-portable-v1"
+    calibration = guidance or (
+        " Use the example to calibrate the level of detail. Accept an equally informative equivalent phrase."
+    )
     instructions = (
         "Identify only demonstrated evidence against the ordered rubric. "
         "Equivalent technically valid wording is allowed. Award whole marks within each criterion "
         "and copy a short contiguous quote from the student answer for every positive mark. "
         "Keep the student's exact spelling and spacing in quotes, including joined words. Never substitute "
-        "your paraphrase, the example or a criterion for the student's evidence. Use the example to "
-        "calibrate the level of detail. Accept an equally informative equivalent phrase. "
+        "your paraphrase, the example or a criterion for the student's evidence."
+        f"{calibration} "
         "Use distinct short quotes for distinct claims and do not credit the same point twice. "
         "For paired rows, credit each explanation only when it corresponds to its own valid benefit, tool or claim. "
         "For category caps, identify all demonstrated criteria. The server applies caps and dependencies. "
@@ -363,11 +368,12 @@ def _grade_portable_open(question, answer, interaction):
     }
     return _automatic_mark(
         "portable_rubric_evidence", PORTABLE_GRADE_SCHEMA, instructions + FEEDBACK_INSTRUCTIONS, data,
-        lambda result, model: _portable_result(question, answer, marking_model, result, model),
+        lambda result, model: _portable_result(question, answer, marking_model, result, model,
+                                                grading_version=version),
     )
 
 
-def _portable_result(question, answer, marking_model, result, model):
+def _portable_result(question, answer, marking_model, result, model, *, grading_version):
     criteria = question.rubric
     normalized_answer = " ".join(answer.casefold().split())
     if (not isinstance(result, dict) or not isinstance(result.get("route"), str)
@@ -401,7 +407,7 @@ def _portable_result(question, answer, marking_model, result, model):
         "score": earned, "criteria": awarded,
         "explanation": f"Awarded {earned} of {question.points} marks.",
         "feedback": reason, "suggestion": step,
-        "model": model, "grading_version": "semantic-portable-v1",
+        "model": model, "grading_version": grading_version,
     }
 
 

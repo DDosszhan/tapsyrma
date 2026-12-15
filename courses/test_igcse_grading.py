@@ -10,6 +10,7 @@ from django.core.management.base import CommandError
 from django.test import SimpleTestCase
 
 from exams.ai import grade_open
+from exams.command_words import portable_evidence_guidance
 from exams.portable_assessment import _question_rows
 from question_engine.grading import grade_structured
 from question_engine.interactions import public_controls
@@ -38,7 +39,65 @@ def _sample(identifier, points=1, **partial):
     return question, key
 
 
+def _as_exam_question(item):
+    return SimpleNamespace(stem=item.prompt, rubric=item.marking_rows(), model_answer=item.model_answer,
+                           points=item.points, image=None, requires_image=False, interaction=item.interaction)
+
+
 class ProjectionTests(SimpleTestCase):
+    def test_only_semantic_marking_rules_enable_calibration(self):
+        stem = "Explain how the signal travels."
+        for rule in ("One mark per action.", "[]", "{}", '{"partial_marking": null}',
+                     '{"partial_marking": {"rule":"independent","semantic_equivalence_allowed":false}}'):
+            with self.subTest(rule=rule):
+                self.assertEqual(portable_evidence_guidance(stem, rule), "")
+        for mode in ("paired", "alternative_route", "category_limited"):
+            rule = json.dumps({"partial_marking": {"rule": mode, "semantic_equivalence_allowed": True}})
+            self.assertEqual(portable_evidence_guidance(stem, rule), "")
+
+    @patch("exams.ai.structured_response")
+    def test_short_process_explanation_keeps_evidence_checks_on_both_passes(self, api):
+        question, key = _sample("process", points=2, semantic_equivalence_allowed=True)
+        question.update(prompt="Explain the two stages of the process.", command_word="Explain")
+        questions, keys = adapt_questions([question], [key])
+        item = lesson_question(questions[0], keys[0], 1, 8)
+        answer = "Input arrives. Output appears."
+        api.side_effect = [
+            {"route": "", "needs_review": False, "criteria": [
+                {"score": 1, "evidence": "Input arrives"}, {"score": 1, "evidence": "invented"}]},
+            {"route": "", "criteria": [
+                {"score": 1, "evidence": "Input arrives"}, {"score": 1, "evidence": "Output appears"}]},
+        ]
+        result = grade_open(_as_exam_question(item), answer, defer_feedback=True)
+        self.assertEqual((result["score"], result["grading_version"]), (2, "semantic-portable-v2"))
+        self.assertEqual(api.call_count, 2)
+        for call in api.call_args_list:
+            policy = call.args[2]
+            self.assertIn("ordered sequence", policy)
+            self.assertNotIn(answer, policy)
+            self.assertNotIn("Private", policy)
+        self.assertEqual(portable_evidence_guidance("State two stages.", item.interaction["grading_rule"]), "")
+
+    @patch("exams.ai.structured_response")
+    def test_description_without_a_name_does_not_earn_a_feature_mark(self, api):
+        question, key = _sample("features", points=4, rule="category_limited",
+                                semantic_equivalence_allowed=True, explanation_requires_matching_feature=True,
+                                groups={"names": {"criteria": ["c0", "c2"], "cap": 2},
+                                        "roles": {"criteria": ["c1", "c3"], "cap": 2,
+                                                  "requires": {"c1": ["c0"], "c3": ["c2"]}}})
+        question.update(prompt="Describe two features and their uses.", command_word="Describe")
+        questions, keys = adapt_questions([question], [key])
+        item = lesson_question(questions[0], keys[0], 1, 8)
+        api.return_value = {"route": "", "needs_review": False, "criteria": [
+            {"score": 0, "evidence": ""}, {"score": 1, "evidence": "Makes text easier to read"},
+            {"score": 1, "evidence": "Editor"}, {"score": 1, "evidence": "changes code"},
+        ]}
+        answer = "Makes text easier to read. Editor changes code."
+        result = grade_open(_as_exam_question(item), answer, defer_feedback=True)
+        self.assertIn("name dependency", api.call_args.args[2])
+        self.assertEqual(result["criteria"], [0, 0, 1, 1])
+        self.assertEqual(result["score"], 2)
+
     def test_preserves_question_order_and_joins_both_key_and_option_by_id(self):
         a, first = _sample("one")
         b, second = _sample("two")
@@ -66,9 +125,7 @@ class ProjectionTests(SimpleTestCase):
         api.return_value = {"needs_review": False, "route": "", "criteria": [
             {"score": 1, "evidence": "Alternative wording"}, {"score": 0, "evidence": ""},
         ]}
-        adapter = SimpleNamespace(stem=item.prompt, rubric=item.rubric, model_answer=item.model_answer,
-                                  points=item.points, image=None, requires_image=False, interaction=item.interaction)
-        result = grade_open(adapter, "Alternative wording", defer_feedback=True)
+        result = grade_open(_as_exam_question(item), "Alternative wording", defer_feedback=True)
         self.assertEqual(result["score"], 1)
         payload = json.loads(api.call_args.args[3])
         self.assertIn("Alternative wording", payload["grading_rule"])
