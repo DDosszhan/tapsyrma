@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from question_engine import structured_answer_rows
 
 from . import review
+from .igcse_labs import published_labs
 from .practice import grade_objective_answer, prepare_structured_controls, read_lesson_answer
 from .simulations import simulation_catalog
 from .views import _student
@@ -166,5 +167,8 @@ def review_question(request, token):
 @login_required
 @require_GET
 def simulation_library(request):
-    _student(request)
-    return render(request, "courses/simulation_library.html", {"simulations": simulation_catalog()})
+    labs = published_labs(_student(request))
+    return render(request, "courses/simulation_library.html", {
+        "simulations": simulation_catalog(), "igcse_labs": labs,
+        "igcse_lab_modules": sorted({item["lab"].module for item in labs}),
+    })

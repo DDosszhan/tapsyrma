@@ -5,6 +5,7 @@ import re
 from django.urls import reverse
 
 from .chapter_media import COMPONENT_DIGESTS
+from .igcse_labs import UNITS as IGCSE_LABS
 from .models import PortableChapterSource
 
 
@@ -37,18 +38,21 @@ NUMBERED_NOTES = {
 }
 
 
-def _reading_blocks(blocks, title, *, coded=False):
+def _reading_blocks(blocks, title, *, coded=False, lab=None):
     """Recognize the handoff's headings without changing the imported Markdown."""
     result = []
     note = None
     diagrams = {}
     for block in blocks:
         kind = block["type"]
+        # A lab is a rendering decision, never an importable script or asset path.
+        if kind == "igcse_lab":
+            continue
         text = block.get("text", "")
         if coded and kind == "diagram" and block.get("asset") and block.get("diagram_url"):
             diagrams[block["asset"]] = block
         if coded and kind == "paragraph" and block.get("simulation_id"):
-            # Link back to the authorised diagrams without duplicating them or mounting a lab.
+            # The static diagrams are also the fallback if the interactive module cannot load.
             targets = []
             for asset in block.get("fallback_assets", []):
                 if isinstance(asset, str) and asset in diagrams:
@@ -56,6 +60,13 @@ def _reading_blocks(blocks, title, *, coded=False):
                     diagram["anchor"] = f"diagram-{asset}"
                     targets.append({"anchor": diagram["anchor"], "label": diagram["diagram_alt"]})
             block["diagram_links"] = targets
+            if lab and block["simulation_id"] == lab.code and targets:
+                block["lab"] = lab
+                block["type"] = kind = "igcse_lab"
+                # A dedicated simulation heading belongs on the card and in the outline once.
+                if result and result[-1]["type"] == "heading" and lab.code in result[-1]["text"]:
+                    heading = result.pop()["text"]
+                    block["lab_heading"] = heading.replace(lab.code, "").strip(" —")
         if kind == "heading":
             # The versioned H1 is already shown in the unit header.
             if block.get("level") == 1 and text == f"{title} — V2":
@@ -93,7 +104,10 @@ def _outline(blocks):
     first_group = True
     for index, block in enumerate(blocks, 1):
         title = None
-        if block["type"] == "heading" and block.get("level") == 2:
+        if block["type"] == "igcse_lab":
+            outline.append({"title": block.get("lab_heading") or block["lab"].title,
+                            "anchor": f"lab-{block['lab'].code}"})
+        elif block["type"] == "heading" and block.get("level") == 2:
             title = block["text"]
         elif block["type"] == "reading_note" and block.get("level") == 2 and block["variant"] != "optional":
             title = block["title"]
@@ -121,6 +135,7 @@ def unit_design(lesson, questions):
 def lesson_layout(lesson, questions, blocks, remaining):
     design = unit_design(lesson, questions)
     context = {"unit_design": design, "display_blocks": blocks, "remaining_questions": remaining}
+    lab = IGCSE_LABS.get(lesson.unit_id)
     for index, block in enumerate(blocks):
         if (block.get("type") != "simulation" or not isinstance(block.get("name"), str)
                 or block["name"] not in COMPONENT_DIGESTS):
@@ -138,7 +153,9 @@ def lesson_layout(lesson, questions, blocks, remaining):
                 and blocks[0].get("level") == 1 and blocks[0].get("text")):
             design["heading"] = blocks[0]["text"]
             blocks = blocks[1:]
-        reading = _reading_blocks(blocks, lesson.title, coded=design["coded"])
+        reading = _reading_blocks(blocks, lesson.title, coded=design["coded"], lab=lab)
+        if any(block["type"] == "igcse_lab" for block in reading):
+            context["igcse_lab_modules"] = [lab.module]
         context["display_blocks"] = reading
         context["outline"] = _outline(reading)
         debugger = next((block for block in reading if block.get("name") == "ide_debugger"), None)

@@ -1,0 +1,52 @@
+.ig-lab {
+  --ig-ink:#142d46; --ig-muted:#4c6075; --ig-accent:#096a61; --ig-soft:#e9f6f3;
+  --ig-border:#d4e1e6; --ig-blue:#2454b5; --ig-danger:#a33c22;
+  min-width:0; max-width:100%; margin:28px 0; padding:clamp(14px,3vw,24px);
+  background:#fff; color:var(--ig-ink); border:1px solid var(--ig-border);
+  border-top:3px solid var(--ig-accent); border-radius:16px;
+  container:ig-lab / inline-size; scroll-margin-top:32px;
+  font-size:1rem; line-height:1.5; overflow-wrap:anywhere;
+}
+.ig-lab *, .ig-lab *::after, .ig-lab *::before { box-sizing:border-box; min-width:0 }
+.ig-lab [hidden] { display:none !important }
+.ig-lab .ig-heading { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 0 16px }
+.ig-lab .ig-heading h3 { margin:0; color:var(--ig-ink); font-size:1.18rem; font-weight:700; line-height:1.3 }
+.ig-lab .ig-id { display:inline-flex; align-items:center; gap:6px; border-radius:6px; padding:4px 8px;
+  font-size:.78rem; font-weight:700; letter-spacing:.04em; color:var(--ig-accent); background:var(--ig-soft) }
+.ig-lab .ig-id svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8 }
+.ig-stage { display:grid; grid-template-columns:minmax(0,1fr); gap:14px }
+.ig-lab :where(p, h4, pre) { margin:0; line-height:1.5 }
+.ig-lab .ig-stage p { margin-block:0; font-size:inherit }
+.ig-lab .ig-stage h4 { font-size:1rem; margin:0; color:var(--ig-ink) }
+.ig-lab :where(small) { font-size:.86rem; color:var(--ig-muted) }
+.ig-lab :where(code, pre) { font-family:ui-monospace,Consolas,monospace; font-size:.92em; white-space:pre-wrap }
+.ig-lab :where(button, select) {
+  appearance:auto; min-height:44px; max-width:100%; padding:9px 13px;
+  border:1px solid #b6c9d1; border-radius:9px; color:var(--ig-ink);
+  font:inherit; font-weight:600; font-size:.92rem; line-height:1.35;
+  background:white; cursor:pointer; white-space:normal; overflow-wrap:anywhere;
+}
+.ig-lab :where(label) { font-weight:600; font-size:.92rem; display:grid; gap:5px }
+.ig-lab :where(button.primary, button[aria-pressed=true]) { background:var(--ig-accent); border-color:var(--ig-accent); color:white }
+.ig-lab :where(button:not(:disabled),select):hover { border-color:var(--ig-accent); box-shadow:0 0 0 1px var(--ig-accent) }
+.ig-lab button:disabled { color:#626e7b; border-color:#d6e0e8; background:#f1f4f7; cursor:not-allowed; box-shadow:none }
+.ig-lab :focus-visible { outline:3px solid var(--ig-blue); outline-offset:3px }
+.ig-lab .ig-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.ig-lab .ig-panel { padding:14px; background:#f5f8fa; border:1px solid var(--ig-border); border-radius:12px }
+.ig-lab .ig-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.ig-lab .ig-label { font-size:.83rem; font-weight:700; color:var(--ig-muted) }
+.ig-lab .ig-status { background:var(--ig-soft); color:#11584f; font-size:.95rem; padding:11px 14px; border-radius:10px }
+.ig-lab .ig-status.is-error { background:#fff1e9; color:var(--ig-danger) }
+.ig-lab .ig-diagrams { margin:16px 0 0; padding:0; border:none; border-top:1px solid var(--ig-border); background:none; border-radius:0 }
+.ig-lab .ig-diagrams summary { padding:12px 0 0; color:var(--ig-blue); font-weight:600; font-size:.94rem; cursor:pointer }
+.ig-lab .ig-diagrams a { display:block; min-height:44px; padding-top:10px; color:var(--ig-blue); text-underline-offset:3px }
+.ig-lab .ig-fallback { font-size:.94rem; color:var(--ig-muted) }
+.ig-lab .ig-return { display:inline-block; margin-top:16px; font-size:.94rem; font-weight:600;
+  color:var(--ig-blue); text-underline-offset:3px }
+@media (max-width:1020px) { .ig-lab { scroll-margin-top:72px } }
+@container ig-lab (max-width: 560px) {
+  .ig-lab .ig-grid { grid-template-columns:minmax(0,1fr) }
+  .ig-lab .ig-panel { padding:10px }
+  .ig-lab .ig-controls > button { flex:1 1 auto }
+  .ig-lab .ig-stage { font-size:.95rem }
+}

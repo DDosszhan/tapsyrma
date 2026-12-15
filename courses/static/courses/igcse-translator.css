@@ -1,0 +1,110 @@
+.ig-tr { container-type: inline-size; }
+.ig-tr-settings, .ig-tr-bench {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+}
+.ig-lab .ig-tr-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ig-lab .ig-tr-field select { width: 100%; min-width: 0; padding-inline: 8px; }
+.ig-tr-bench {
+  gap: 0;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  background: #fff;
+  border: 1px solid var(--ig-border);
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: .9rem;
+  line-height: 1.35;
+}
+.ig-tr-editor, .ig-tr-results { display: grid; min-width: 0; }
+.ig-tr-title, .ig-tr-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 12px;
+}
+.ig-tr-title {
+  justify-content: space-between;
+  background: var(--ig-soft);
+  border-bottom: 1px solid var(--ig-border);
+}
+.ig-tr-phase { color: var(--ig-accent); font-weight: 650; }
+.ig-tr-number, .ig-tr-row-status { font-size: .8rem; color: var(--ig-muted); }
+.ig-tr-number { min-width: 1ch; font-variant-numeric: tabular-nums; }
+.ig-tr-row-status { margin-left: auto; }
+.ig-lab .ig-tr-row code {
+  color: var(--ig-blue);
+  background: transparent;
+  font-size: .91rem;
+  font-weight: 660;
+  padding: 0;
+}
+.ig-tr-row code span { font-weight: 500; color: var(--ig-ink); }
+.ig-tr-row[aria-current] { box-shadow: inset 3px 0 var(--ig-blue); background: #eef4ff; }
+.ig-tr-row[aria-current] .ig-tr-row-status { color: var(--ig-blue); font-weight: 700; }
+.ig-tr-row[data-state="error"] { background: #fff2ee; }
+.ig-tr-row[data-state="error"] .ig-tr-row-status, .ig-tr-error { color: var(--ig-danger); }
+.ig-tr-row:is([data-state="checked"], [data-state="executed"]) .ig-tr-row-status,
+.ig-tr-ready { color: var(--ig-accent); font-weight: 650; }
+.ig-tr-results { border-left: 1px solid var(--ig-border); }
+.ig-tr-readout { min-width: 0; padding: 9px 12px; overflow-wrap: anywhere; }
+.ig-tr-readout + .ig-tr-readout { border-top: 1px solid var(--ig-border); }
+.ig-tr-readout .ig-label { display: block; margin-bottom: 3px; }
+.ig-tr-errors { min-height: 2.7em; }
+.ig-tr-output:not(.ig-tr-empty) {
+  color: var(--ig-ink);
+  font: 630 .9rem/1.4 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+}
+.ig-tr-empty { color: var(--ig-muted); }
+.ig-tr-counts { display: grid; grid-template-columns: repeat(3, 1fr); }
+.ig-tr-counts > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding-inline: 4px;
+  color: var(--ig-muted);
+  font-size: .82rem;
+  line-height: 1.3;
+  text-align: center;
+}
+.ig-tr-counts > div + div { border-left: 1px solid var(--ig-border); }
+.ig-tr-counts strong { color: var(--ig-ink); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+@container (max-width: 520px) {
+  .ig-tr-bench { grid-template-columns: minmax(0, 1fr); }
+  .ig-tr-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-left: 0;
+    border-top: 1px solid var(--ig-border);
+  }
+  .ig-tr-readout { padding: 8px 10px; }
+  .ig-tr-readout:nth-child(2) { border: 0; border-left: 1px solid var(--ig-border); }
+  .ig-tr-readout:last-child {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+  }
+  .ig-tr-readout:last-child .ig-label { margin-bottom: 0; }
+  .ig-tr-counts strong { flex-basis: 100%; }
+  .ig-lab .ig-tr-actions { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .ig-lab .ig-tr-actions button { padding-inline: 4px; }
+}
+@container (max-width: 320px) {
+  .ig-tr-settings { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ig-lab .ig-tr-field { grid-template-columns: 5.3em minmax(0, 1fr); align-items: center; }
+  .ig-tr-row { gap: 5px; padding-inline: 8px; }
+  .ig-lab .ig-tr-row code, .ig-tr-results { font-size: .84rem; }
+  .ig-tr-counts > div { font-size: .78rem; }
+}
+@container (max-width: 245px) {
+  .ig-lab .ig-tr-field { grid-template-columns: minmax(0, 1fr); }
+}

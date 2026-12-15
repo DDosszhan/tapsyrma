@@ -129,3 +129,42 @@ class SoftwareDraftTests(TestCase):
                              status=LessonAnswer.Status.INCORRECT, score=0) for q in lesson.questions.all()
             ])
         self.assertEqual(self.client.get(reverse("chapter_assessment", args=ids)).status_code, 404)
+
+    def test_four_labs_are_scoped_to_the_grade_published_chapter_and_approved_units(self):
+        self.install()
+        chapter = self.course.sections.get(position=4)
+        library = reverse("course_simulations")
+        self.client.force_login(self.student.user)
+        self.assertNotContains(self.client.get(library), "data-ig-lab")
+        ids = {"L03": "SIM01", "L04": "SIM02", "L06": "SIM03", "L07": "SIM04"}
+        self.client.force_login(self.teacher)
+        for lesson in chapter.lessons.all():
+            page = self.client.get(reverse("admin:courses_lesson_preview", args=[lesson.pk]))
+            if lesson.unit_id not in ids:
+                self.assertNotContains(page, "igcse-labs.js")
+                continue
+            self.assertContains(page, f'data-ig-lab="{ids[lesson.unit_id]}"', count=1)
+            self.assertContains(page, 'class="ig-diagrams" open')
+            self.assertContains(page, 'href="#diagram-')
+            self.assertNotContains(page, "Static version.")
+            self.assertNotContains(page, "acceptance_tests")
+        chapter.published = True
+        chapter.save(update_fields=["published"])
+        self.client.force_login(self.student.user)
+        page = self.client.get(library)
+        self.assertContains(page, "data-ig-lab=", count=4)
+        self.assertContains(page, "igcse-labs.js?v=", count=1)
+        self.assertContains(page, "igcse-system-labs.css?v=", count=1)
+        for unit, code in ids.items():
+            lesson = chapter.lessons.get(unit_id=unit)
+            url = reverse("lesson_detail", args=[self.course.pk, chapter.pk, lesson.pk])
+            self.assertContains(page, f'{url}#lab-{code}')
+            self.assertContains(self.client.get(url), f'data-ig-lab="{code}"', count=1)
+        self.student.grade = 10
+        self.student.save(update_fields=["grade"])
+        self.assertNotContains(self.client.get(library), "data-ig-lab")
+        self.student.grade = 9
+        self.student.save(update_fields=["grade"])
+        self.course.published = False
+        self.course.save(update_fields=["published"])
+        self.assertNotContains(self.client.get(library), "data-ig-lab")

@@ -131,6 +131,13 @@
   {% if unit_design %}<link rel="stylesheet" href="{% course_asset 'courses/unit-progress.css' %}">{% endif %}
   <script src="{% course_asset 'courses/lesson-layout.js' %}" defer></script>
 {% endif %}
+{% if igcse_lab_modules %}
+  <link rel="stylesheet" href="{% course_asset 'courses/igcse-labs.css' %}">
+  {% for module in igcse_lab_modules %}
+    <link rel="stylesheet" href="{% course_asset 'courses/igcse-'|add:module|add:'.css' %}">
+  {% endfor %}
+  <script type="module" src="{% course_asset 'courses/igcse-labs.js' %}"></script>
+{% endif %}
 {% if has_chapter_labs %}
   <link rel="stylesheet" href="{% course_asset 'courses/chapter-labs.css' %}">
   <link rel="stylesheet" href="{% course_asset 'courses/translation-labs.css' %}">

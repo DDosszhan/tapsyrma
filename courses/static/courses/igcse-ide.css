@@ -1,0 +1,77 @@
+/* A read-only IDE. Keep each example visible while the learner changes tools. */
+.ig-lab .ig-ide { container-type: inline-size; }
+.ig-ide .ide-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--ig-border);
+}
+.ig-ide .ide-tabs button {
+  flex: 1 1 auto;
+  background: transparent;
+  color: var(--ig-muted);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 6px 6px 0 0;
+  padding: 7px;
+  font-size: .88rem;
+}
+.ig-ide .ide-tabs button:is([aria-selected="true"], :hover) {
+  color: var(--ig-accent);
+  background: var(--ig-soft);
+  border-bottom-color: currentColor;
+}
+.ig-lab .ig-ide .ide-picker { display: none; width: 100%; }
+.ig-ide .ide-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ig-ide .ide-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(156px, 2fr);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #152742;
+  color: #f7faff;
+}
+.ig-ide .ide-editor, .ig-ide .ide-console {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px;
+  min-width: 0;
+}
+.ig-ide .ide-label { color: #b5c9e7; font-size: .84rem; font-weight: 600; }
+.ig-ide .ide-editor .ide-source,
+.ig-ide .ide-source code,
+.ig-ide .ide-output {
+  background: transparent;
+  font: .97rem/1.65 ui-monospace, Consolas, monospace;
+  color: inherit;
+  border: none;
+  margin: 0;
+  padding: 0;
+  white-space: pre;
+  overflow: auto;
+}
+.ig-ide .ide-line { display: inline-block; width: 2em; color: #94afd4; user-select: none; }
+.ig-ide .ide-edit { background: #c6fbeb; color: #103e35; border-radius: 2px; }
+.ig-ide .ide-call { color: #82ecdf; }
+.ig-ide .ide-number { color: #ffc58d; }
+.ig-ide .ide-console { background: #0c1b31; }
+.ig-ide .ide-output { color: #8df1d2; font-weight: 650; }
+.ig-ide .ide-output.is-empty { color: #afc2dc; font-weight: 400; }
+.ig-ide .ide-build { font-size: .9rem; color: #ffcc98; }
+.ig-ide .ide-build.is-built { color: #8df1d2; }
+.ig-ide .ide-diagnostic { color: var(--ig-danger); font-weight: 640; }
+.ig-ide .ide-actions [data-action="reset"],
+.ig-ide .ide-options [data-action="dismiss"] { margin-left: auto; }
+.ig-ide .ide-options [data-action="accept"] { font-family: ui-monospace, Consolas, monospace; }
+.ig-lab .ig-ide [hidden] { display: none; }
+@container (max-width: 695px) {
+  .ig-ide .ide-tabs, .ig-lab .ig-ide .ide-heading { display: none; }
+  .ig-lab .ig-ide .ide-picker { display: block; }
+}
+@container (max-width: 470px) {
+  .ig-ide .ide-workspace { grid-template-columns: minmax(0, 1fr); }
+  .ig-ide .ide-editor, .ig-ide .ide-console { padding: 12px; gap: 4px; }
+  .ig-ide .ide-line { width: 1.6em; }
+  .ig-ide .ide-console { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; }
+  .ig-ide .ide-build { grid-column: 1 / -1; }
+}

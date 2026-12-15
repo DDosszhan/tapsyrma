@@ -11,10 +11,14 @@
   <h1>Simulations</h1>
   {% if simulations %}
     <ul class="simulation-library-index" aria-label="Jump to a simulation">
+      {% for item in igcse_labs %}<li><a href="#lab-{{ item.lab.code }}">{{ item.lab.title }}</a></li>{% endfor %}
       {% for item in simulations %}<li><a href="#{{ item.name }}">{{ item.title }}</a></li>{% endfor %}
     </ul>
   {% endif %}
 </header>
+{% for item in igcse_labs %}
+  {% include "courses/simulations/_igcse.html" with lab=item.lab unit=item.unit lesson_url=item.lesson_url only %}
+{% endfor %}
 {% for item in simulations %}
   <div id="{{ item.name }}">{% render_simulation item.name item.params True %}</div>
 {% endfor %}

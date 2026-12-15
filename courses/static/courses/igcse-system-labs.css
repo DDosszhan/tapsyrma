@@ -1,0 +1,173 @@
+/* Boot stages and the persistent / volatile memory comparison. */
+.ig-lab .ig-stage:is([data-stage], [data-phase]) {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.ig-lab :is(.ig-sys-steps, .ig-sys-queue) {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.ig-lab :is(.ig-sys-steps, .ig-sys-queue) > li { margin: 0; }
+.ig-lab .ig-sys-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px 0;
+  isolation: isolate;
+}
+.ig-sys-steps > li {
+  position: relative;
+  text-align: center;
+  font-size: .84rem;
+  color: var(--ig-muted);
+  line-height: 1.3;
+  padding: 0 4px;
+}
+.ig-sys-steps > li + li::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--ig-border);
+  z-index: -1;
+}
+.ig-sys-steps > li > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid var(--ig-border);
+  border-radius: 50%;
+  background: white;
+  margin: 0 auto 5px;
+}
+.ig-sys-steps :is([aria-current], .ig-sys-done) { color: var(--ig-accent); font-weight: 680; }
+.ig-sys-steps :is([aria-current], .ig-sys-done)::before { background: var(--ig-accent); }
+.ig-sys-steps [aria-current] > span { background: var(--ig-accent); border-color: var(--ig-accent); color: white; }
+.ig-sys-steps .ig-sys-done > span { background: var(--ig-soft); border-color: var(--ig-accent); }
+.ig-sys-memory-map {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ig-sys-memory {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  background: white;
+  border-radius: 10px;
+  border: 1px solid var(--ig-border);
+  padding: 12px;
+}
+.ig-sys-memory.ig-sys-active { border-color: var(--ig-accent); background: var(--ig-soft); }
+.ig-sys-strip { display: flex; gap: 3px; margin: 3px 0; }
+.ig-sys-strip > span {
+  flex: 1;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--ig-blue);
+}
+.ig-sys-active .ig-sys-strip > span { background: var(--ig-accent); }
+.ig-sys-empty .ig-sys-strip > span { background: var(--ig-border); }
+.ig-sys-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--ig-muted);
+  font-size: .9rem;
+}
+.ig-sys-controls button { flex: 1 1 auto; }
+
+/* Interrupt request queue and live registers. */
+.ig-sys-events, .ig-sys-pending, .ig-sys-display { display: grid; gap: 8px; }
+.ig-sys-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ig-lab .ig-sys-presets button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 4px;
+  line-height: 1.3;
+  font-size: .91rem;
+}
+.ig-sys-presets button > span { font-weight: 480; font-size: .82rem; }
+.ig-lab .ig-sys-queue[hidden], .ig-lab .ig-sys-pending small[hidden] { display: none; }
+.ig-sys-queue > li {
+  display: grid;
+  grid-template-columns: 2rem 1fr .65fr 1.35fr;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 7px 8px;
+  border-top: 1px solid var(--ig-border);
+  font-size: .9rem;
+}
+.ig-sys-queue > .ig-sys-active { background: var(--ig-soft); }
+.ig-sys-arrival { color: var(--ig-muted); }
+.ig-lab .ig-sys-registers {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: .9rem;
+  color: var(--ig-ink);
+}
+.ig-lab .ig-sys-registers :is(th, td) {
+  padding: 8px 4px;
+  border: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+.ig-lab .ig-sys-registers :is(th, td):nth-child(-n+2) { text-align: left; }
+.ig-lab .ig-sys-registers :is(th, .ig-sys-empty) { color: var(--ig-muted); }
+.ig-lab .ig-sys-registers tbody tr { border-top: 1px solid var(--ig-border); }
+.ig-sys-registers [data-context="cpu"] td { color: var(--ig-blue); font-weight: 680; }
+.ig-sys-selected { font-size: .93rem; color: var(--ig-muted); }
+.ig-sys-selected.ig-sys-active { font-weight: 650; color: var(--ig-accent); }
+@container (max-width: 560px) {
+  .ig-lab .ig-sys-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ig-sys-steps > li:nth-child(4)::before { display: none; }
+  .ig-sys-presets, .ig-lab .ig-sys-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .ig-lab .ig-sys-controls button { padding-inline: 5px; line-height: 1.3; white-space: normal; }
+  .ig-sys-queue > li { grid-template-columns: 1.6rem 1fr auto; }
+  .ig-sys-queue > li small { grid-column: 2 / -1; }
+  .ig-lab .ig-sys-registers { font-size: .8rem; line-height: 1.25; }
+  .ig-lab .ig-sys-registers :is(th, td) { padding-inline: 2px; }
+}
+@container (max-width: 460px) {
+  .ig-sys-memory-map { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ig-sys-memory {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 7px 10px;
+    font-size: .9rem;
+  }
+  .ig-sys-strip { grid-area: 2 / 2; }
+  .ig-sys-strip > span { height: 9px; }
+  .ig-sys-memory small { grid-area: 2 / 1; }
+  .ig-sys-services { font-size: .85rem; gap: 3px 10px; }
+}
+@container (max-width: 350px) {
+  .ig-lab .ig-sys-display { padding: 9px 5px; }
+  .ig-lab .ig-sys-registers { font-size: .76rem; }
+  .ig-lab .ig-sys-registers :is(th, td) { overflow-wrap: normal; }
+  .ig-lab .ig-sys-display > :is(div,small) { padding: 0 4px; }
+}
+/* In very narrow embeds, compare the two contexts side by side. */
+@container (max-width: 260px) {
+  .ig-lab .ig-sys-registers {
+    display: grid;
+    grid-template-columns: auto repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+    align-items: center;
+  }
+  .ig-sys-registers :is(thead, tbody, tr) { display: contents; }
+  .ig-lab .ig-sys-registers :is(th, td) { overflow-wrap: anywhere; padding-block: 4px; }
+}

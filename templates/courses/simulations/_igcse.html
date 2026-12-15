@@ -1,0 +1,21 @@
+{% load course_assets %}
+<section class="ig-lab" id="lab-{{ lab.code }}" aria-labelledby="title-{{ lab.code }}"
+         data-ig-lab="{{ lab.code }}" data-module="{% course_asset 'courses/igcse-'|add:lab.module|add:'.js' %}">
+  <header class="ig-heading">
+    <span class="ig-id">
+      <svg width="15" height="15" aria-hidden="true" viewBox="0 0 20 20"><path d="M5 3.5v13l11-6.5z" stroke-linejoin="round"/></svg>
+      {{ lab.code }}
+    </span>
+    <h3 id="title-{{ lab.code }}">{{ heading|default:lab.title }}</h3>
+  </header>
+  <div class="ig-stage" hidden></div>
+  <p class="ig-fallback">This activity requires JavaScript. You can follow the diagrams in the lesson instead.</p>
+  {% if links %}
+    <details class="ig-diagrams" open>
+      <summary>Reference diagrams</summary>
+      {% for link in links %}<a href="#{{ link.anchor }}">{{ link.label }}</a>{% endfor %}
+    </details>
+  {% elif lesson_url %}
+    <a href="{{ lesson_url }}" class="ig-return">Open unit {{ unit }} and its diagrams →</a>
+  {% endif %}
+</section>
