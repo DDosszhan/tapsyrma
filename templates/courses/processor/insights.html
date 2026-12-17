@@ -1,0 +1,64 @@
+{% extends "courses/processor/base.html" %}
+{% load course_assets course_content %}
+{% block processor_head %}<link href="{% course_asset 'courses/processor-analytics.css' %}" rel="stylesheet">{% endblock %}
+{% block processor %}
+<main class="proc-evidence">
+  <a href="{% url 'processor_teacher' chapter.pk %}">← Processor Fundamentals</a>
+  <header class="proc-head">
+    <div>
+      <h1>Class progress</h1>
+      <p>Reviewed Learn, Practice and Mastery work from this chapter version. Assessment sittings are tracked separately.</p>
+    </div>
+  </header>
+  <section class="proc-card">
+    <h2>Common misconceptions</h2>
+    <p class="proc-muted">Ranked by learners who missed a part on their first submission. Use teaching cues to check possible causes with the class.</p>
+    {% for row in patterns %}
+      {% if forloop.counter == 11 %}
+        <details class="evidence-domain"><summary>More missed parts · {{ patterns|length|add:"-10" }}</summary>
+      {% endif %}
+      <details class="evidence-domain">
+        <summary>
+          {{ row.title }} · Unit {{ row.position|stringformat:"02d" }} · Q{{ row.number }}.{{ row.part }}
+          <span>{{ row.missed }} of {{ row.seen }} missed</span>
+        </summary>
+        <p class="revision-text">{{ row.prompt|portable_inline }}</p>
+        {% if row.option %}
+          <p><strong>Most frequent incorrect option</strong> · {{ row.option|portable_inline }} ({{ row.frequency }})</p>
+        {% endif %}
+        {% if row.check %}<p><strong>Teaching cue</strong> · {{ row.check }}</p>{% endif %}
+        <p class="proc-muted">{{ row.blank }} blank · {{ row.recovered }} now correct</p>
+        <a href="{% url 'processor_preview' chapter.pk row.position %}#question-{{ row.number }}">Open Unit {{ row.position|stringformat:"02d" }} · Q{{ row.number }} →</a>
+      </details>
+    {% empty %}
+      <p>No missed parts in reviewed first attempts yet.</p>
+    {% endfor %}
+    {% if patterns|length > 10 %}</details>{% endif %}
+  </section>
+  <section class="proc-card">
+    <h2>Learners · {{ students|length }}</h2>
+    <p class="proc-muted">First → latest reviewed marks. Suggested topics are based on the latest missed parts.</p>
+    {% if students %}
+      <table class="proc-table evidence-table">
+        <thead>
+          <tr>
+            <th scope="col">Learner</th>
+            {% for activity in activities %}<th scope="col">{{ activity.name }}</th>{% endfor %}
+            <th scope="col">Topics to revisit</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for student in students %}
+            <tr>
+              <th scope="row">{{ student.name }}{% if student.pending %}<br><span class="proc-muted">{{ student.pending }} awaiting review</span>{% endif %}</th>
+              {% for cell in student.results %}<td data-label="{{ cell.label }}">{{ cell.marks.comparison }}</td>{% endfor %}
+              <td data-label="Revisit">{{ student.focus|join:", "|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </section>
+  {% include 'courses/processor/_objective_table.html' %}
+</main>
+{% endblock %}

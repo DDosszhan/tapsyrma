@@ -1,0 +1,108 @@
+{% extends "courses/processor/overview.html" %}
+{% block controls %}
+<section id="work" class="proc-card proc-admin">
+  <h2>Marking and access</h2>
+  <form class="proc-actions" method="get" action="#work">
+    <label>Student
+      <select name="learner">
+        <option value="">All pending work</option>
+        {% for item in learners %}<option value="{{ item.pk }}" {% if item.pk == learner.pk %}selected{% endif %}>{{ item.name }} · #{{ item.pk }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="proc-btn secondary">View</button>
+    {% if learner %}<a href="{% url 'processor_export' chapter.pk learner.pk %}">Export attempts ↓</a>{% endif %}
+  </form>
+  {% if not live %}
+    <p>Draft preview only. Assessment access is disabled.</p>
+  {% elif active and not learner %}
+    <details>
+      <summary>Independent work in progress · {{ active|length }}</summary>
+      {% for d in active %}
+        <p><a href="?learner={{ d.learner.pk }}#work">{{ d.learner.name }} · #{{ d.learner.pk }}</a>
+          · Unit {{ d.position }} {{ d.form }} · {% if d.version %}Last saved{% else %}Started{% endif %} {{ d.saved }}</p>
+      {% endfor %}
+    </details>
+  {% elif learner %}
+    {% for d in active %}
+      <h3>Unit {{ d.position }} · {% if d.form %}Assessment {{ d.form }}{% else %}Mastery{% endif %} in progress</h3>
+      <p>Started {{ d.started }}{% if d.deadline %} · Ends {{ d.deadline }}{% endif %}<br>
+        {% if d.version %}Last saved {{ d.saved }} · {{ d.filled }} answer field{{ d.filled|pluralize }} filled{% else %}No save received yet{% endif %}</p>
+      <details data-close-draft>
+        <summary>Close a stuck attempt</summary>
+        <form method="post" action="{% url 'processor_close_draft' chapter.pk learner.pk d.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="version" value="{{ d.version }}">
+          <p><strong>{% if not d.filled %}No answers are saved. {% endif %}This ends the attempt permanently.</strong>
+            Only answers and working tables saved to the server will be submitted. Check that the student has stopped working.
+            {% if d.form %}Results stay hidden until you release them.{% endif %}</p>
+          <label>Reason for closing (staff only)
+            <textarea rows="2" name="reason" maxlength="500" required></textarea>
+          </label>
+          <label><input type="checkbox" name="confirm" required>
+            Confirm final submission for {{ learner.name }} · #{{ learner.pk }} · Unit {{ d.position }} {{ d.form }}</label>
+          <button class="proc-btn secondary" type="submit">Submit saved work and close</button>
+        </form>
+      </details>
+    {% endfor %}
+    {% if not assessment_running %}
+    <h3>Unit 39 · {{ learner.name }}</h3>
+    <p>A · {{ window.a_state|default:"unassigned" }}{% if window.a_timed %}, 55 min{% endif %} &nbsp; B · {{ window.b_state|default:"unassigned" }}{% if window.b_timed %}, 55 min{% endif %}</p>
+    {% if window.approved_at %}
+      <p>Results released {{ window.approved_at }}</p>
+    {% else %}
+    <form method="post" action="{% url 'processor_assignment' chapter.pk learner.pk %}">
+      {% csrf_token %}
+      {% if not window or window.a_state == 'unassigned' %}
+        <label><input type="checkbox" name="timed"> Limit form A to 55 minutes</label>
+        <button class="proc-btn" name="action" value="open_a">Assign form A</button>
+      {% elif window.a_state == 'open' %}
+        <button class="proc-btn" name="action" value="close_a">Close A after submission</button>
+      {% elif window.b_state != 'closed' %}
+        {% if window.b_state == 'unassigned' %}
+          <p>Choose whether to offer a retake. Closing an unused window is final.</p>
+          <label><input type="checkbox" name="timed"> Limit form B to 55 minutes</label>
+          <button class="proc-btn secondary" name="action" value="authorise_b">Authorise retake B</button>
+        {% endif %}
+        <button class="proc-btn" name="action" value="close_b">Close B{% if not window.b_authorised %} without a retake{% endif %}</button>
+      {% elif not window.reviewed_at %}
+        <button class="proc-btn" name="action" value="reviewed">Confirm marking is complete</button>
+      {% else %}
+        <button class="proc-btn" name="action" value="approve">Release reviewed results to this student</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% endif %}
+    {% if window.history %}<details><summary>Access history</summary>
+      {% for entry in window.history %}<p>{{ entry.at }} · {{ entry.action }} · staff #{{ entry.teacher }}</p>{% endfor %}
+    </details>{% endif %}
+  {% endif %}
+  {% if queue %}
+  <div class="proc-scroll"><table class="proc-table proc-queue">
+    <thead><tr><th>Student</th><th>Unit</th><th>Attempt</th><th>Mark</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for a, appeal in queue %}
+      <tr><td><a href="?learner={{ a.student_id }}#work">{{ a.student.name }}</a></td>
+        <td><span class="proc-compact">Unit </span>{{ a.position }} {{ a.form }} {{ a.task }}</td>
+        <td><span class="proc-compact">Attempt </span>{{ a.number }}{% if a.closure %} · Closed by teacher{% elif a.timed_out %} · Time expired{% endif %}</td>
+        <td>{% if a.completed %}{{ a.score }}/{{ a.points }}{% elif a.checking %}Checking{% else %}Pending{% endif %}</td>
+        <td><a href="{% url 'processor_review' chapter.pk a.pk %}">{% if appeal %}Appeal{% else %}Review{% endif %}</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="proc-muted">{% if learner %}No submissions yet.{% else %}No work waiting for review.{% endif %}</p>{% endif %}
+  <details><summary>Private marking guides</summary>
+    <div class="proc-actions">
+      <a href="{% url 'processor_resource' chapter.pk 'mastery-13.md' %}">Unit 13</a>
+      <a href="{% url 'processor_resource' chapter.pk 'mastery-28.md' %}">Unit 28</a>
+      <a href="{% url 'processor_resource' chapter.pk 'mastery-37.md' %}">Unit 37</a>
+      <a href="{% url 'processor_resource' chapter.pk 'mastery-38.pdf' %}">Unit 38</a>
+      <a href="{% url 'processor_resource' chapter.pk 'assessment-A.pdf' %}">Form A</a>
+      <a href="{% url 'processor_resource' chapter.pk 'assessment-B.pdf' %}">Retake B</a>
+    </div>
+  </details>
+  <details><summary>Optional follow-up · 19 objectives</summary>
+    <div class="proc-actions"><a href="{% url 'processor_resource' chapter.pk 'Student-Recall.pdf' %}">Student recall sheet</a>
+    <a href="{% url 'processor_resource' chapter.pk 'Private-Guide.pdf' %}">Private teacher guide</a></div>
+  </details>
+</section>
+{% endblock %}

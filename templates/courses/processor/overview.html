@@ -1,0 +1,40 @@
+{% extends "courses/processor/base.html" %}
+{% block processor %}
+<main>
+<header class="proc-head">
+  <a href="{% if preview %}{% url 'admin:courses_section_changelist' %}{% else %}{% url 'course_detail' chapter.section.course_id %}{% endif %}">← {{ chapter.section.course.title }}</a>
+  <p class="proc-kicker">Chapter 4 · 9618 · Grade 10 {% if preview %} · Teacher preview · {{ chapter.section.published|yesno:"Published,Draft" }}{% endif %}</p>
+  <h1>Processor Fundamentals</h1>
+  <div class="proc-actions">
+  {% if preview %}
+    <a class="proc-btn" href="{% url 'processor_insights' chapter.pk %}">Class insights</a>
+    <a class="proc-btn secondary" href="{% url 'processor_preview_form' chapter.pk 39 'B' %}">Preview retake B</a>
+  {% else %}
+    <a class="proc-btn" href="{% url 'processor_analytics' chapter.pk %}">My progress</a>
+    <a class="proc-btn secondary" href="{% url 'processor_revision' chapter.pk %}">Revision{% if due_count %} · {{ due_count }} due{% endif %}</a>
+  {% endif %}
+  </div>
+</header>
+{% if preview %}{% block controls %}{% endblock %}{% endif %}
+{% for row in rows %}
+{% ifchanged row.section %}<h2>{% if row.section == '4.1' %}4.1 · CPU architecture{% elif row.section == '4.2' %}4.2 · Assembly language{% elif row.section == '4.3' %}4.3 · Bit manipulation{% else %}Chapter review and assessment{% endif %}</h2>{% endifchanged %}
+<div class="proc-row{% if row.locked %} locked{% endif %}">
+  <span class="proc-num">{{ row.position|stringformat:"02d" }}</span>
+  <div>
+    <small>{{ row.kind|title }} · {{ row.marks }} marks</small>
+    {% if row.locked %}<strong>{{ row.title }}</strong>
+    {% elif preview %}<a href="{% url 'processor_preview' chapter.pk row.position %}">{{ row.title }}</a>
+    {% else %}<a href="{% url 'processor_unit' chapter.pk row.position %}">{{ row.title }}</a>{% endif %}
+  </div>
+  <span class="proc-state">
+    {% if row.locked %}Complete previous unit
+    {% elif preview %}Preview
+    {% elif row.score != None %}Best by task {{ row.score }}/{{ row.marks }} · {% if row.done %}Completed ✓{% else %}Needs revision{% endif %}
+      {% if row.revised %}<small>Open units and review dates stay the same.</small>{% endif %}
+    {% elif row.done %}Completed ✓
+    {% else %}Open →{% endif %}
+  </span>
+</div>
+{% endfor %}
+</main>
+{% endblock %}

@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
-from courses.models import Course, Section
+from courses.models import Course, ProcessorAttempt, Section
 from question_engine import EXAM_STRUCTURED_KINDS, read_structured_answer, valid_option_index
 
 from .attempts import prepare_fixed_invitation, start_attempt
@@ -69,7 +69,7 @@ def _open_assessments(student):
     return Section.objects.filter(
         parent__isnull=True, published=True, course__published=True, course__grade=student.grade,
         assessment__published=True, assessment__grade=student.grade, assessment__in=Exam.chapter_assessments(),
-    )
+    ).exclude(processor_versions__active=True)
 
 
 def _render_home(request, error=None):
@@ -652,10 +652,21 @@ def appeal(request, attempt_id, question_id):
 
 
 @login_required
+@never_cache
 def history(request):
-    if not getattr(request.user, "student_profile", None):
+    student = getattr(request.user, "student_profile", None)
+    if not student:
         raise PermissionDenied
     attempts = Attempt.objects.filter(invitation__student__user=request.user).select_related(
         "invitation__exam").annotate(pending_review_count=Count(
             "appeals", filter=Q(appeals__status=GradeAppeal.Status.PENDING))).order_by("-started_at")
-    return render(request, "exams/history.html", {"attempts": attempts})
+    # Only link to the learner's chapter. Scores, forms and pending reviews
+    # remain behind the chapter's own assessment release checks.
+    chapters = []
+    if student.grade == 10:
+        chapters = ProcessorAttempt.objects.filter(
+            student=student, chapter__active=True, chapter__section__published=True,
+            chapter__section__parent__isnull=True, chapter__section__position=4,
+            chapter__section__course__published=True, chapter__section__course__grade=student.grade,
+        ).values("chapter_id", "chapter__section__title", "chapter__section__course__title").distinct()
+    return render(request, "exams/history.html", {"attempts": attempts, "processor_chapters": chapters})

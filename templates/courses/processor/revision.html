@@ -1,0 +1,64 @@
+{% extends "courses/processor/base.html" %}
+{% load course_assets course_content %}
+{% block processor_head %}<link href="{% course_asset 'courses/processor-analytics.css' %}" rel="stylesheet">{% endblock %}
+{% block processor %}
+<main class="proc-evidence">
+  <a href="{% url 'processor_overview' chapter.pk %}">← Processor Fundamentals</a>
+  <header class="proc-head">
+    <div>
+      <h1>Revision</h1>
+      <p>Recall each topic from memory 1, 3 and 7 days after you first earn full marks in Practice.</p>
+    </div>
+    <a class="proc-btn secondary" href="{% url 'processor_analytics' chapter.pk %}">My progress</a>
+  </header>
+  {% if done %}
+    <details class="proc-card evidence-domain"{% if request.GET.review %} open{% endif %}>
+      <summary>Self-review · {{ done|length }}</summary>
+      {% for item in done %}
+        <details class="evidence-domain" id="extra-{{ item.id }}"{% if request.GET.review == item.id %} open{% endif %}>
+          <summary>
+            Unit {{ item.position|stringformat:"02d" }} · {% if item.offset %}Day {{ item.offset }}{% else %}Challenge{% endif %} · {{ item.topics|join:" · " }}
+          </summary>
+          <p class="revision-text">{{ item.prompt|portable_inline }}</p>
+          <h3>Your answer</h3>
+          <p class="revision-text">{{ item.response }}</p>
+          <h3>Worked answer</h3>
+          <p class="revision-text">{{ item.worked|portable_inline }}</p>
+          <p class="revision-text"><strong>Check your reasoning</strong> · {{ item.check|portable_inline }}</p>
+        </details>
+      {% endfor %}
+    </details>
+  {% endif %}
+  <section class="revision-ready" aria-label="Retrieval activities">
+    <h2>Ready to recall · {{ due_count }}</h2>
+    <p class="proc-muted">These optional activities carry no marks. Save your answer once to compare it with a worked answer.</p>
+    {% for item in due %}
+      {% include 'courses/processor/_revision_prompt.html' %}
+    {% empty %}
+      <div class="proc-card">Nothing due today.
+        {% if future %}Next activity on {{ future.0.due_date|date:"l, j F" }}.{% elif not done %}Finish a Practice unit to start your schedule.{% endif %}
+      </div>
+    {% endfor %}
+  </section>
+  {% if future %}
+    <details class="proc-card evidence-domain">
+      <summary>Upcoming reviews <span>{{ future|length }}</span></summary>
+      <ul class="evidence-list">
+        {% for item in future %}
+          <li><span>Unit {{ item.position|stringformat:"02d" }} · {{ item.topics|join:" · " }}</span>
+            <time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"D, j M" }}</time>
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+  {% if challenges %}
+    <details class="proc-card evidence-domain"{% if request.GET.activity %} open{% endif %}>
+      <summary>Optional challenges <span>{{ challenges|length }}</span></summary>
+      {% for item in challenges %}
+        {% include 'courses/processor/_revision_prompt.html' %}
+      {% endfor %}
+    </details>
+  {% endif %}
+</main>
+{% endblock %}

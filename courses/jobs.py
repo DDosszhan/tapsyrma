@@ -18,6 +18,10 @@ from .practice import grade_objective_answer
 
 @transaction.atomic
 def sync_lesson_completion(student_id, lesson_id):
+    # Grouped units have no legacy question set. A stale worker must not clear
+    # the unlock timestamp that anchors their retrieval schedule.
+    if Lesson.objects.filter(pk=lesson_id, section__processor_versions__active=True).exists():
+        return
     # Recalculate in order when two answers to the same unit are graded together.
     progress, _ = LessonProgress.objects.select_for_update().get_or_create(student_id=student_id, lesson_id=lesson_id)
     questions = list(LessonQuestion.objects.filter(lesson_id=lesson_id, active=True).values_list("id", "revision"))

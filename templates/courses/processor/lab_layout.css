@@ -1,0 +1,102 @@
+
+/* The frame inside a lesson can be considerably narrower than the phone. */
+button, input, select { min-height: 44px; }
+.grid .scroll table { min-width: 0; overflow-wrap: anywhere; }
+#setup { display: inline; } /* Keep SIM06's reset button beside the submit button. */
+@media screen and (max-width: 720px) {
+  body { overflow-wrap: anywhere; }
+  main { padding: clamp(8px, 3vw, 16px); }
+  .panel, form#controls, section[aria-label="Current trace"] {
+    min-width: 0;
+    padding: clamp(8px, 3vw, 14px);
+  }
+  .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); }
+  .state { grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr)); }
+  .state + .status { margin-top: 12px; }
+  #controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+  dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); }
+  form > *, fieldset { min-width: 0; max-width: 100%; }
+  button, input, select, textarea {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 1rem;
+  }
+  button { white-space: normal; overflow-wrap: anywhere; }
+  th, td { padding: 6px 4px; vertical-align: top; }
+  .scroll table, table { min-width: 0; }
+  td code { font-size: 1rem; }
+  /* SIM08 has no shared stylesheet and uses default fieldset sizing. */
+  fieldset { box-sizing: border-box; padding: 10px; }
+  fieldset :is(input, select, button) { display: block; width: 100%; margin: 6px 0 12px; }
+  fieldset ~ button { box-sizing: border-box; max-width: calc(100% - 8px); }
+}
+@media screen and (max-width: 450px) {
+  h1 { font-size: 1.4rem; line-height: 1.25; }
+  h2 { font-size: 1.125rem; }
+  .actions button, .buttons button { flex: 1 1 auto; }
+  form > div, form :is(input, select) { width: 100%; }
+  .grid table { font-size: .9rem; }
+  #lanes { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .bit { min-width: 0; padding-inline: 0; }
+}
+@media screen and (max-width: 260px) {
+  body { padding-inline: 0; }
+  #lanes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .controls button { margin-inline: 0; }
+  :is(button, input, select, textarea) { padding-inline: 5px; }
+}
+
+/* Preserve column headings in the accessibility tree. On narrow screens
+   repeat them next to each value, including in rows generated on later steps. */
+{% for table in tables %}
+@media screen and (max-width: {{ table.width }}px) {
+  .{{ table.name }}, .{{ table.name }} caption, .{{ table.name }} tbody { display: block; }
+  .{{ table.name }} thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .{{ table.name }} tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.6rem), 1fr));
+    gap: 8px 12px;
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    background: white;
+  }
+  .{{ table.name }} tbody tr > * {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    font-size: .94rem;
+    line-height: 1.4;
+  }
+  .{{ table.name }} tbody tr > :first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    grid-column: 1 / -1;
+    font-weight: 700;
+    color: #163e72;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 6px;
+  }
+  .{{ table.name }} tbody tr > *::before {
+    display: block;
+    content: var(--column);
+    content: var(--column) / "";
+    font: 600 .8rem/1.4 system-ui, sans-serif;
+    color: #475569;
+  }
+  {% for label in table.labels %}
+  .{{ table.name }} tbody tr > :nth-child({{ forloop.counter }}) { --column: "{{ label }}"; }
+  {% endfor %}
+}
+{% endfor %}

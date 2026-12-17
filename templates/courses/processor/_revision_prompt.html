@@ -1,0 +1,16 @@
+{% load course_content %}
+<article class="proc-card revision-prompt" id="extra-{{ item.id }}">
+  <p class="proc-muted">Unit {{ item.position|stringformat:"02d" }} · {% if item.offset %}Day {{ item.offset }} · Due {{ item.due_date|date:"j M" }}{% else %}Challenge{% endif %}</p>
+  <h3>{{ item.topics|join:" · " }}</h3>
+  {% if request.GET.activity == item.id or not request.GET.activity and forloop.first and item.offset %}
+    <p class="revision-text" id="prompt-{{ item.id }}">{{ item.prompt|portable_inline }}</p>
+    <form action="{% url 'processor_extra' chapter.pk item.id %}" method="post" autocomplete="off">
+      {% csrf_token %}
+      <label for="answer-{{ item.id }}">Your answer</label>
+      <textarea rows="3" name="response" required maxlength="8000" id="answer-{{ item.id }}" aria-describedby="prompt-{{ item.id }}"></textarea>
+      <button class="proc-btn" type="submit">Save and check</button>
+    </form>
+  {% else %}
+    <a href="?activity={{ item.id|urlencode }}#extra-{{ item.id }}">Open activity →</a>
+  {% endif %}
+</article>

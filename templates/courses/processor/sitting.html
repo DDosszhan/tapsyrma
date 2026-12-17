@@ -1,0 +1,27 @@
+{% extends "courses/processor/base.html" %}{% load course_assets %}
+{% block processor_head %}
+  {% if received %}<script src="{% course_asset 'courses/processor-recovery.js' %}" defer></script>{% endif %}
+{% endblock %}
+{% block processor %}
+{% if received %}{{ received|json_script:"processor-received" }}{% endif %}
+<main>
+<a href="{% url 'processor_overview' chapter.pk %}">← Processor Fundamentals</a>
+<p class="proc-kicker">Unit 39 · Independent assessment</p>
+<h1>Chapter 4 assessment</h1>
+{% for item in forms %}
+<section class="proc-card">
+  <h2>{% if item.code == 'B' %}Retake B{% else %}Form A{% endif %} · 45 marks</h2>
+  {% if item.state == "receipt" %}
+    <p>{% if item.closed %}<strong>Closed by teacher.</strong> Your last saved work was submitted.
+      {% elif item.timed_out %}<strong>Time expired.</strong> Your last saved work was submitted.
+      {% else %}Work submitted.{% endif %} Results will be available after teacher approval.</p>
+  {% elif item.state == "released" %}<a class="proc-btn" href="{% url 'processor_form' chapter.pk 39 item.code %}">Review my work</a>
+  {% elif item.state == "running" %}<a class="proc-btn" href="{% url 'processor_form' chapter.pk 39 item.code %}">Resume sitting</a>
+  {% else %}
+  <p>One submission. {% if item.timed %}55 minutes from the moment you start. Your last saved work is submitted when time ends.{% else %}No time limit.{% endif %}</p>
+  <form method="post" action="{% url 'processor_start' chapter.pk item.code %}">{% csrf_token %}<button class="proc-btn">Start {{ item.code }}</button></form>
+  {% endif %}
+</section>
+{% empty %}<p>Your teacher has not opened a sitting for you.</p>{% endfor %}
+</main>
+{% endblock %}

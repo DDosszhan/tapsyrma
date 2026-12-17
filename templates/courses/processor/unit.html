@@ -1,0 +1,123 @@
+{% extends "courses/processor/base.html" %}
+{% load course_assets %}
+{% block title %}{{ heading }}{% endblock %}
+{% block processor_head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% course_asset 'courses/processor-unit.css' %}">
+  {% if not preview %}<script src="{% course_asset 'courses/processor-recovery.js' %}" defer></script>{% endif %}
+  <script src="{% course_asset 'courses/processor-unit.js' %}" defer></script>
+{% endblock %}
+{% block processor %}
+<div class="pf-unit pf-{{ meta.type }}" data-pf-unit>
+  <header class="pf-header">
+    <div class="pf-top">
+      <a href="{{ index_url }}">← Processor Fundamentals</a>
+      {% if preview %}<span>Teacher preview · read only</span>{% endif %}
+    </div>
+    <p class="pf-kicker">Unit {{ position|stringformat:"02d" }} · {{ meta.type|title }}</p>
+    <h1>{{ heading }}</h1>
+    <div class="pf-meta">
+      <span>{{ tasks|length }} question{{ tasks|pluralize }}</span>
+      <span>{{ meta.marks }} marks</span>
+      {% if not deadline %}<span>Untimed</span>{% endif %}
+      {% if paper_url %}<a href="{{ paper_url }}" target="_blank" rel="noopener">Question paper ↗</a>{% endif %}
+      {% if sheet_url %}<a href="{{ sheet_url }}" download>Trace sheet ↓</a>{% endif %}
+      {% if labs and not independent %}<a href="#pf-labs">Simulations ↓</a>{% endif %}
+      {% if meta.type == "learn" %}<a href="#pf-questions">Quick checks ↓</a>{% endif %}
+    </div>
+  </header>
+  {% if independent and not preview %}
+    {% if independent_session.closed %}<p role="status"><strong>Closed by teacher.</strong> Your last saved work was submitted.</p>
+    {% elif independent_session.timed_out %}<p role="status"><strong>Time expired.</strong> Your last saved work was submitted.</p>{% endif %}
+    <div class="pf-clock">
+      <span data-work-state aria-hidden="true">Independent work</span>
+      {% if deadline %}
+        <time aria-label="Time remaining" datetime="{{ deadline|date:'c' }}" data-deadline="{{ deadline|date:'U' }}" data-server-now="{% now 'U' %}">Ends {{ deadline|date:"H:i" }}</time>
+      {% endif %}
+      <a href="#pf-submission">Submission ↓</a>
+    </div>
+  {% endif %}
+  <div class="pf-reading{% if meta.type == 'learn' %} proc-card{% endif %}">
+    {% include "courses/processor/_reading.html" with blocks=reading only %}
+  </div>
+  {% if labs and not independent %}
+    <section id="pf-labs" aria-label="Simulations">
+      {% for lab in labs %}
+        <details class="pf-lab" data-lab="{{ lab.code }}">
+          <summary><span>{{ lab.code }}</span> {{ lab.title }}</summary>
+          <div class="pf-lab-tools">
+            <a href="{{ lab.fallback_url }}" target="_blank" rel="noopener">Open static version ↗</a>
+            <a href="{{ lab.url }}" target="_blank" rel="noopener">Open in new tab ↗</a>
+          </div>
+          <iframe title="{{ lab.title }}" loading="lazy" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" src="{{ lab.fallback_url }}" data-interactive-src="{{ lab.url }}"></iframe>
+        </details>
+      {% endfor %}
+    </section>
+  {% endif %}
+  <section id="pf-questions" aria-label="Questions">
+    <h2>{% if meta.type == "learn" %}Quick checks{% elif independent %}Independent work{% else %}Practice tasks{% endif %}</h2>
+    {% if independent %}
+      <p>All answers are submitted together. Your first submission is kept.</p>
+    {% endif %}
+    <nav class="pf-jumps" aria-label="Go to question">
+      {% for task in tasks %}
+        <a href="#question-{{ task.position }}" aria-label="Question {{ task.position }}">{{ task.position }}</a>
+      {% endfor %}
+    </nav>
+    {% if not preview %}
+      <p class="pf-alert" role="status" data-backup-warning hidden>Device backup unavailable. Keep this page open until the server confirms each save or submission.</p>
+      <noscript>
+        <p class="pf-alert">JavaScript is required to save and submit online. Ask your teacher for the printed alternative.</p>
+      </noscript>
+      {{ sessions|json_script:"processor-sessions" }}
+      {% csrf_token %}
+    {% endif %}
+    {% if independent %}
+      <form data-pf-work="" autocomplete="off" method="post">
+        <fieldset class="pf-fields" disabled>
+          {% for task in tasks %}
+            {% include "courses/processor/_task.html" %}
+          {% endfor %}
+        </fieldset>
+        {% include "courses/processor/_actions.html" %}
+      </form>
+    {% else %}
+      {% for task in tasks %}
+        <form data-pf-work="{{ task.id }}" autocomplete="off" method="post">
+          <fieldset class="pf-fields" disabled>
+            {% include "courses/processor/_task.html" %}
+          </fieldset>
+          {% include "courses/processor/_actions.html" %}
+        </form>
+      {% endfor %}
+    {% endif %}
+  </section>
+  {% if meta.type == 'practice' and not preview %}
+    <a class="pf-review-link" href="{% url 'processor_revision' chapter.pk %}">Optional retrieval practice and challenges →</a>
+  {% endif %}
+  {% if not preview %}
+    <dialog class="pf-dialog" data-confirm aria-labelledby="pf-confirm-title">
+      <h2 id="pf-confirm-title">Submit all answers?</h2>
+      <p data-confirm-text></p>
+      <p>You cannot edit this submission afterwards.</p>
+      <div class="pf-buttons">
+        <button type="button" class="pf-link" data-cancel autofocus>Keep working</button>
+        <button type="button" class="proc-btn" data-confirm-submit>Submit now</button>
+      </div>
+    </dialog>
+    <dialog class="pf-dialog" data-review aria-labelledby="pf-appeal-title">
+      <form method="post">
+        {% csrf_token %}
+        <h2 id="pf-appeal-title">Request a review</h2>
+        <label>Tell your teacher which part you would like them to check.
+          <textarea name="reason" rows="4" required maxlength="2000"></textarea>
+        </label>
+        <div class="pf-buttons">
+          <button type="button" class="pf-link" data-cancel>Cancel</button>
+          <button type="submit" class="proc-btn">Send request</button>
+        </div>
+      </form>
+    </dialog>
+  {% endif %}
+</div>
+{% endblock %}

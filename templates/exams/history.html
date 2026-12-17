@@ -6,8 +6,17 @@
 {% block main %}
   <main class="portal-content work-history">
     <h1 class="portal-title">My work</h1>
-    {% if attempts %}
+    {% if attempts or processor_chapters %}
       <ul class="work-list" role="list">
+        {% for chapter in processor_chapters %}
+          <li class="portal-card work-item">
+            <div>
+              <h2><a href="{% url 'processor_overview' chapter.chapter_id %}">{{ chapter.chapter__section__title }}</a></h2>
+              <p class="portal-meta">{{ chapter.chapter__section__course__title }} · Chapter 4</p>
+            </div>
+            <div class="work-status"><p class="work-state">Course work</p></div>
+          </li>
+        {% endfor %}
         {% for attempt in attempts %}
           <li class="portal-card work-item">
             <div>

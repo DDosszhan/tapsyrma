@@ -82,6 +82,34 @@ services:
         condition: service_healthy
     command: python manage.py process_lesson_answers
 
+  processor_worker:
+    build: .
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    command: python manage.py process_processor_answers
+
+  processor_deadlines:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    command: python manage.py expire_processor_sittings --watch --interval 5
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

@@ -1,0 +1,72 @@
+{% load course_content %}
+<article class="pf-task proc-card" id="question-{{ task.position }}" data-pf-task="{{ task.id }}" aria-labelledby="task-{{ task.position }}">
+  <header class="pf-label">
+    <h3 id="task-{{ task.position }}">Question {{ task.position }}{% if task.title %} · {{ task.title }}{% endif %}</h3>
+    <span>{{ task.points }} mark{{ task.points|pluralize }}</span>
+  </header>
+  <div class="pf-stem">
+    {% include "courses/processor/_reading.html" with blocks=task.stem only %}
+    {% if task.figure %}{% include "courses/processor/_figure.html" with figure=task.figure only %}{% endif %}
+  </div>
+  {% if task.scratch %}
+    <details class="pf-scratch">
+      <summary>Working table <span>Optional · unmarked</span></summary>
+      <p>{{ task.scratch.note }}</p>
+      {% include "courses/processor/_trace.html" with grid=task.scratch scratch=True %}
+    </details>
+  {% endif %}
+  {% if task.trace %}
+    <p>{{ task.trace.instructions }}</p>
+    <div class="pf-trace-work">
+      <div class="pf-reference">
+        <h4>Program</h4>
+        <pre class="pf-code" tabindex="0"><code>{{ task.trace.program }}</code></pre>
+      </div>
+      {% include "courses/processor/_trace.html" with grid=task.trace scratch=False %}
+    </div>
+  {% endif %}
+  {% if task.reference %}
+    <div class="pf-reference pf-repeated">
+      <h4>Program from Question 7</h4>
+      <pre class="pf-code" tabindex="0"><code>{{ task.reference }}</code></pre>
+    </div>
+  {% endif %}
+  {% if task.trace %}
+    <div class="pf-trace-review" hidden>
+      {% for part in task.parts %}<div data-part="{{ part.id }}">{{ part.prompt }}</div>{% endfor %}
+    </div>
+  {% else %}
+    {% for part in task.parts %}
+      <fieldset class="pf-part" data-part="{{ part.id }}">
+        <legend>
+          {% if task.parts|length > 1 %}<span class="pf-letter">({{ part.label }})</span>{% endif %}
+          {{ part.prompt|portable_inline }}
+        </legend>
+        {% if part.format %}<p id="format-{{ part.id }}" class="pf-format">{{ part.format }}</p>{% endif %}
+        {% if part.kind == 'mcq' %}
+          <div class="pf-options">
+            {% for choice in part.options %}
+              <label>
+                <input type="radio" name="{{ part.id }}" value="{{ choice.id }}">
+                <strong>{{ choice.id }}</strong>
+                <span>{{ choice.text|portable_inline }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        {% elif part.kind == 'open' %}
+          <textarea rows="3" name="{{ part.id }}" maxlength="{{ part.limit }}" aria-label="Answer {{ part.label }}"{% if part.format %} aria-describedby="format-{{ part.id }}"{% endif %}></textarea>
+        {% else %}
+          <input class="pf-short" type="text" name="{{ part.id }}" maxlength="{{ part.limit }}" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Answer {{ part.label }}"{% if part.format %} aria-describedby="format-{{ part.id }}"{% endif %}>
+        {% endif %}
+        {% if part.has_hint and not independent %}
+          {% if preview %}
+            <details class="pf-reveal"><summary>Hint</summary><p>{{ part.hint }}</p></details>
+          {% else %}
+            <button type="button" class="pf-link" data-hint="{{ part.id }}" aria-expanded="false" aria-controls="hint-{{ part.id }}">Show hint</button>
+            <p class="pf-hint" id="hint-{{ part.id }}" hidden>{{ part.hint }}</p>
+          {% endif %}
+        {% endif %}
+      </fieldset>
+    {% endfor %}
+  {% endif %}
+</article>

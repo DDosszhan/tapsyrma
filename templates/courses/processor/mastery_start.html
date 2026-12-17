@@ -1,0 +1,33 @@
+{% extends "courses/processor/base.html" %}
+{% load course_assets %}
+{% block title %}{{ title }}{% endblock %}
+{% block processor_head %}
+  <link rel="stylesheet" href="{% course_asset 'courses/processor-unit.css' %}">
+{% endblock %}
+{% block processor %}
+<main class="pf-unit pf-mastery">
+  <header class="pf-header">
+    <div class="pf-top">
+      <a href="{% url 'processor_overview' chapter.pk %}">← Processor Fundamentals</a>
+    </div>
+    <p class="pf-kicker">Unit {{ position|stringformat:"02d" }} · Mastery</p>
+    <h1>{{ title }}</h1>
+    <div class="pf-meta">
+      <span>{{ count }} question{{ count|pluralize }}</span>
+      <span>{{ marks }} marks</span>
+      <span>Untimed</span>
+    </div>
+  </header>
+  <section class="pf-reading proc-card">
+    <h2>Before you start</h2>
+    <p>Work independently. You have one attempt and will submit all answers together.</p>
+    <p>Once you start, the other units and revision activities in this chapter will be locked until you submit.
+      You can leave and resume this attempt. Your answers save automatically.</p>
+    <noscript><p class="pf-alert">Enable JavaScript before starting to save and submit your answers.</p></noscript>
+    <form data-start-mastery method="post" action="{% url 'processor_start_mastery' chapter.pk position %}">
+      {% csrf_token %}
+      <button class="proc-btn" type="submit">Start Mastery</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

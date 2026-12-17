@@ -62,13 +62,15 @@ class ManualReviewRequired(ValidationError):
     """Validation failure. Never publish an unverified score or create a referral."""
 
 
-def structured_response(name, schema, instructions, content, *, model=None):
+def structured_response(name, schema, instructions, content, *, model=None, store=None):
     key = os.environ.get("OPENAI_API_KEY", "")
     if not key:
         raise ValidationError("Set OPENAI_API_KEY in .env.")
     payload = {"model": model or os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
                "instructions": instructions, "input": content,
                "text": {"format": {"type": "json_schema", "name": name, "strict": True, "schema": schema}}}
+    if store is not None:
+        payload["store"] = store
     req = urllib.request.Request("https://api.openai.com/v1/responses", json.dumps(payload).encode(),
                                  {"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     try:

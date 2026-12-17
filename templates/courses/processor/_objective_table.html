@@ -1,0 +1,35 @@
+<section class="proc-card evidence-objectives">
+  <h2>Skills by objective</h2>
+  <p class="proc-muted">Each cell compares the first and latest reviewed marks. A dash means no reviewed evidence yet. “Not sampled” means this activity has no mark for that skill.</p>
+  {% for domain in domains %}
+    <details class="evidence-domain">
+      <summary>{{ domain.title }} <span>{{ domain.rows|length }} skills</span></summary>
+      <table class="proc-table evidence-table">
+        <thead>
+          <tr>
+            <th scope="col">Skill</th>
+            {% for activity in activities %}<th scope="col">{{ activity.name }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in domain.rows %}
+            <tr>
+              <th scope="row">{{ row.name }}</th>
+              {% for cell in row.cells %}
+                <td data-label="{{ cell.label }}">
+                  {% if not cell.planned %}
+                    <span class="proc-muted">Not sampled</span>
+                  {% elif not cell.marks.possible %}
+                    <span class="proc-muted">—</span>
+                  {% else %}
+                    <span {% if cell.marks.missed %}class="evidence-missed"{% endif %}>{{ cell.marks.comparison }}</span>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  {% endfor %}
+</section>

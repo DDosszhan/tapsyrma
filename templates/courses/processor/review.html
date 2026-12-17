@@ -1,0 +1,75 @@
+{% extends "courses/processor/base.html" %}
+{% block processor %}
+<main class="proc-admin">
+  <a href="{% url 'processor_teacher' chapter.pk %}?learner={{ attempt.student_id }}#work">← Student work</a>
+  <p class="proc-kicker">Teacher only · Unit {{ attempt.position }} {{ attempt.form }} · Attempt {{ attempt.number }}</p>
+  <h1>{{ attempt.student.name }}</h1>
+  <p>{{ attempt.submitted_at }} {% if attempt.timed_out %} · Time expired{% endif %} · {% if attempt.completed %}{{ attempt.score }}/{{ attempt.points }}{% else %}Pending review{% endif %}</p>
+  {% if attempt.closure %}
+    <div class="proc-card">
+      <strong>Closed by teacher · {{ attempt.closure.teacher }} · {{ attempt.submitted_at }}</strong>
+      <p>Started {{ attempt.closure.started_at }} · {% if attempt.closure.version %}Last saved {{ attempt.closure.saved_at }} · Version {{ attempt.closure.version }}{% else %}No save received{% endif %}</p>
+      <p>{{ attempt.closure.reason }}</p>
+    </div>
+  {% endif %}
+  <p>Mark each part against its own criterion. Credit equivalent wording. Leave other marks unchanged.</p>
+  {% for appeal in appeals %}<div class="proc-card"><strong>Review request</strong><p>{{ appeal.reason }}</p></div>{% endfor %}
+  {% if decisions %}<details><summary>Previous decisions</summary>
+    {% for decision in decisions %}<p>{{ decision.decided_at }} · {{ decision.teacher }} · {{ decision.reason }}</p>
+      {% for id, change in decision.changes.items %}<div>{{ id }} · {{ change.before.score|default_if_none:"Pending" }} → {{ change.after.score }} {{ change.after.comment }}</div>{% endfor %}
+    {% endfor %}
+  </details>{% endif %}
+  <form method="post" action="{% url 'processor_decide' chapter.pk attempt.pk %}">
+  {% csrf_token %}<input type="hidden" name="revision" value="{{ decisions|length }}">
+  {% for g in groups %}
+    <section class="proc-card">
+      <h2>{{ g.question.id }} · {{ g.question.points }} mark{{ g.question.points|pluralize }}</h2>
+      <pre>{{ g.question.stem }}</pre>
+      {% if g.figure %}<img class="proc-review-figure" src="{{ g.figure.src }}" alt="{{ g.figure.alt }}">{% endif %}
+      {% if g.reference %}
+        <p>Check the executed address and visit. For a printed submission, use the original sheet and record the evidence below.</p>
+        {% include "courses/processor/_mark_grid.html" with rows=g.grid title="Submitted grid" %}
+        <details><summary>Reference grid</summary>{% include "courses/processor/_mark_grid.html" with rows=g.reference title="Original run" %}</details>
+      {% endif %}
+      {% for entry in g.parts %}
+      <details {% if entry.mark.moderate %}open{% endif %}>
+        <summary>{{ entry.part.id }} · {{ entry.mark.score|default_if_none:"Pending" }} / 1 {% if entry.mark.carried %} · Follow-through{% endif %}</summary>
+        <p>{{ entry.part.prompt }}</p>
+        {% if not g.reference %}<strong>Submitted response</strong><pre>{{ entry.response|default:"(empty)" }}</pre>
+          {% for option in entry.part.options %}<div>{{ option.id }} · {{ option.text }}</div>{% endfor %}
+        {% endif %}
+        <p><strong>Criterion</strong> {{ entry.scheme.criterion }}</p>
+        <p>{{ entry.scheme.grading_rule }}</p>
+        <pre>{{ entry.scheme.model_answer }}</pre>
+        {% if entry.scheme.acceptable_alternatives %}<p>{{ entry.scheme.acceptable_alternatives|join:" · " }}</p>{% endif %}
+        {% if entry.scheme.accept_alternatives %}<p>{{ entry.scheme.accept_alternatives }}</p>{% endif %}
+        {% if entry.scheme.do_not_credit %}<p>Do not credit · {{ entry.scheme.do_not_credit }}</p>{% endif %}
+        {% if entry.mark.moderate and entry.original.reason %}<p>{{ entry.original.reason }}</p>{% endif %}
+        {% if entry.original.source == "ai" and entry.original.evidence %}
+          <p><strong>Evidence used for automatic marking</strong></p>
+          <pre>{{ entry.original.evidence }}</pre>
+        {% endif %}
+        {% if g.reference %}
+          <p>Rows {{ entry.scheme.trace_rows|join:", " }} · Provisional {{ entry.original.provisional|default_if_none:"—" }}
+            {% if entry.original.route_mismatch %} · Check route at {{ entry.original.route_mismatch|join:", " }}{% endif %}
+            {% if entry.original.length_mismatch %} · Length mismatch{% endif %}
+            {% if entry.original.carry_rows %} · Follow-through {{ entry.original.carry_rows|join:", " }}{% endif %}</p>
+        {% endif %}
+        {% if entry.mark.comment %}<p>{{ entry.mark.comment }}</p>{% endif %}
+        <label>Decision <select name="mark:{{ entry.part.id }}">
+          <option value="">Keep current state</option><option value="1">1 · Credit</option><option value="0">0 · No credit</option>
+        </select></label>
+        <label>Feedback for student (optional)<textarea name="comment:{{ entry.part.id }}" maxlength="1000" rows="2"></textarea></label>
+      </details>
+      {% endfor %}
+    </section>
+  {% endfor %}
+  <section class="proc-card">
+    <label>Private evidence and reasons for the selected decisions
+      <textarea name="reason" required maxlength="4000" rows="3"></textarea></label>
+    {% if attempt.position == 39 %}<p>After changing marks, confirm review and approve release again.</p>{% endif %}
+    <button class="proc-btn">Save decisions{% if appeals %} and resolve request{% endif %}</button>
+  </section>
+  </form>
+</main>
+{% endblock %}

@@ -85,7 +85,20 @@ class Section(models.Model):
         return (models.Q(**{f"{prefix}parent__isnull": True, f"{prefix}published": True})
                 | models.Q(**{f"{prefix}parent__published": True}))
 
+    def _check_processor_location(self):
+        indexed = type(self).objects.filter(processor_versions__active=True)
+        if self.parent_id and indexed.filter(pk=self.parent_id).exists():
+            raise ValidationError("A Processor Fundamentals chapter cannot contain other sections.")
+        if self.pk and indexed.filter(pk=self.pk).exclude(
+                course_id=self.course_id, parent_id=self.parent_id, position=self.position, title=self.title).exists():
+            raise ValidationError("A Processor Fundamentals chapter cannot be moved, renamed or renumbered.")
+
+    def save(self, *args, **kwargs):
+        self._check_processor_location()
+        return super().save(*args, **kwargs)
+
     def clean(self):
+        self._check_processor_location()
         errors = {}
         if self.parent_id:
             if self.pk == self.parent_id:
@@ -151,7 +164,27 @@ class Lesson(models.Model):
     def __str__(self):
         return f"{self.section.title} · {self.title}"
 
+    def _check_processor_index(self):
+        if self.pk is None and self.section_id is None:  # Offline package validation.
+            return
+        # Check both ends of a move, including when section_id was already
+        # replaced on the in-memory instance by a ModelForm.
+        location = models.Q(pk=self.section_id)
+        if self.pk:
+            location |= models.Q(lessons__pk=self.pk)
+        if Section.objects.filter(location, processor_versions__active=True).exists():
+            raise ValidationError("Processor Fundamentals units are managed by the chapter importer.")
+
+    def save(self, *args, **kwargs):
+        self._check_processor_index()
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        self._check_processor_index()
+        return super().delete(*args, **kwargs)
+
     def clean(self):
+        self._check_processor_index()
         errors = {}
         for field in ("objective_ids", "prerequisites"):
             value = getattr(self, field)
@@ -265,7 +298,21 @@ class LessonQuestion(models.Model):
     def rubric(self):
         return self.marking_rows()
 
+    def _check_processor_lesson(self):
+        if self.pk is None and self.lesson_id is None:  # Offline package validation.
+            return
+        location = models.Q(pk=self.lesson_id)
+        if self.pk:
+            location |= models.Q(questions__pk=self.pk)
+        if Lesson.objects.filter(location, section__processor_versions__active=True).exists():
+            raise ValidationError("Processor Fundamentals questions are managed by the chapter importer.")
+
+    def delete(self, *args, **kwargs):
+        self._check_processor_lesson()
+        return super().delete(*args, **kwargs)
+
     def clean(self):
+        self._check_processor_lesson()
         errors = {}
         if (not isinstance(self.objective_ids, list) or any(
             not isinstance(item, str) or not item.strip() for item in self.objective_ids
@@ -358,6 +405,7 @@ class LessonQuestion(models.Model):
 
     @transaction.atomic
     def save(self, *args, **kwargs):
+        self._check_processor_lesson()
         tracked = ("lesson_id", "active", "kind", "prompt", "points", "option_a", "option_b",
                    "option_c", "option_d", "correct_option", "accepted_answers", "model_answer",
                    "grading_criterion", "interaction", "structured_options")
@@ -494,3 +542,9 @@ class ReviewProgress(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["student", "course", "scope"], name="unique_student_review_scope"),
         ]
+
+
+from .processor.models import (  # noqa: E402,F401
+    ProcessorAppeal, ProcessorArchive, ProcessorAssignment, ProcessorAttempt, ProcessorChapter,
+    ProcessorDraft, ProcessorExtra, ProcessorMarkJob, ProcessorReview,
+)

@@ -6,7 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
 from django.db import connection
 from django.http import FileResponse, Http404, JsonResponse
-from django.urls import path
+from django.urls import include, path
 from django.views.generic import RedirectView
 from exams import views as exam_views
 from exams.accounts import StudentLoginView, StudentPasswordChangeView
@@ -38,6 +38,7 @@ urlpatterns = [
     path("", exam_views.enter, name="enter"),
     path("questions/<str:source>/<int:question_id>/report/", report_question, name="report_question"),
     path("courses/", course_views.course_list, name="course_list"),
+    path("courses/processor/", include("courses.processor.urls")),
     path("courses/review/", review_views.course_review, name="course_review"),
     path("courses/review/<str:token>/", review_views.review_question, name="course_review_question"),
     path("courses/simulations/", review_views.simulation_library, name="course_simulations"),

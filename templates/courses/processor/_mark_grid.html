@@ -1,0 +1,7 @@
+<div class="proc-scroll">
+  <table class="proc-table">
+    <caption>{{ title }}</caption>
+    <thead><tr><th>Step</th>{% for label in g.question.trace.columns %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in rows %}<tr><th>{{ forloop.counter }}</th>{% for cell in row %}<td><code>{{ cell }}</code></td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+</div>

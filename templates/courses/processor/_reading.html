@@ -1,0 +1,30 @@
+{% load course_content %}
+{% for block in blocks %}
+  {% if block.type == "heading" %}
+    <h2>{{ block.text|portable_inline }}</h2>
+  {% elif block.type == "paragraph" %}
+    <p>{{ block.text|portable_inline }}</p>
+  {% elif block.type == "code" %}
+    <pre class="pf-code" tabindex="0"><code>{{ block.text }}</code></pre>
+  {% elif block.type == "list" %}
+    {% if block.ordered %}<ol>{% else %}<ul>{% endif %}
+      {% for item in block.items %}<li>{{ item|portable_inline }}</li>{% endfor %}
+    {% if block.ordered %}</ol>{% else %}</ul>{% endif %}
+  {% elif block.type == "table" %}
+    <div class="pf-table-scroll" role="region" aria-label="Worked example" tabindex="0">
+      <table class="pf-example">
+        <thead><tr>{% for cell in block.headers %}<th scope="col">{{ cell|portable_inline }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in block.rows %}<tr>{% for cell in row %}<td>{{ cell|portable_inline }}</td>{% endfor %}</tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif block.type == "reveal" %}
+    <details class="pf-reveal">
+      <summary>{{ block.label }}</summary>
+      {% include "courses/processor/_reading.html" with blocks=block.body only %}
+    </details>
+  {% elif block.type == "diagram" %}
+    {% include "courses/processor/_figure.html" with figure=block only %}
+  {% endif %}
+{% endfor %}

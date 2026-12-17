@@ -21,6 +21,7 @@ from .lesson_layout import CHAPTER_UNITS, chapter_navigation, lesson_layout, uni
 from .mastery import MASTERY_THRESHOLD, first_pass_submitted, mark_prerequisites, unit_mastery
 from .models import Course, Lesson, LessonAnswer, LessonProgress, LessonQuestion, Section
 from .practice import prepare_structured_controls, prepare_structured_result, read_lesson_answer
+from .processor.analytics import practice_needing_revision
 from .templatetags.course_content import DIAGRAMS
 
 
@@ -66,7 +67,8 @@ def _display_blocks(lesson, questions):
 @never_cache
 def lesson_diagram(request, lesson_id, asset):
     lesson = get_object_or_404(
-        Lesson.objects.select_related("section__course", "section__parent"), pk=lesson_id,
+        Lesson.objects.select_related("section__course", "section__parent"),
+        pk=lesson_id, section__processor_versions__isnull=True,
     )
     section, course = lesson.section, lesson.section.course
     chapter = section.parent if section.parent_id else section
@@ -105,8 +107,17 @@ def _student(request):
     return student
 
 
-def _visible_section(student, course_id, section_id):
+def _processor_id(section):
+    # Only the routing key is needed. Never load the chapter's private payload here.
+    return section.processor_versions.filter(active=True).values_list("pk", flat=True).first()
+
+
+def _visible_section(student, course_id, section_id, *, allow_processor=False):
     sections = Section.objects.select_related("course", "parent").filter(Section.publication_filter())
+    if not allow_processor:
+        # Index lessons have no legacy questions. An empty question set must never
+        # be interpreted as full credit by the generic completion endpoint.
+        sections = sections.filter(processor_versions__isnull=True)
     return get_object_or_404(sections, pk=section_id, course_id=course_id,
                              course__published=True, course__grade=student.grade)
 
@@ -120,7 +131,8 @@ def course_list(request):
                             distinct=True),
         completed_count=Count("sections__lessons__progress", filter=Section.publication_filter("sections__") & Q(
             sections__lessons__progress__student=student,
-            sections__lessons__progress__completed_at__isnull=False), distinct=True),
+            sections__lessons__progress__completed_at__isnull=False)
+            & ~Q(sections__lessons__progress__pk__in=practice_needing_revision(student)), distinct=True),
     ))
     for course in courses:
         course.remaining_count = course.lesson_count - course.opened_count
@@ -140,7 +152,8 @@ def course_detail(request, course_id):
             subsections__lessons__progress__student=student), distinct=True),
         direct_completed=Count("lessons__progress", filter=Q(
             lessons__progress__student=student,
-            lessons__progress__completed_at__isnull=False), distinct=True),
+            lessons__progress__completed_at__isnull=False)
+            & ~Q(lessons__progress__pk__in=practice_needing_revision(student)), distinct=True),
         topic_completed=Count("subsections__lessons__progress", filter=Q(
             subsections__lessons__progress__student=student,
             subsections__lessons__progress__completed_at__isnull=False), distinct=True),
@@ -188,7 +201,13 @@ def _assessment_entry(student, section, exam):
 @never_cache
 def section_detail(request, course_id, section_id, lesson_id=None):
     student = _student(request)
-    section = _visible_section(student, course_id, section_id)
+    section = _visible_section(student, course_id, section_id, allow_processor=True)
+    processor_id = _processor_id(section)
+    if processor_id:
+        if lesson_id is None:
+            return redirect("processor_overview", processor_id)
+        lesson = get_object_or_404(section.lessons.only("position"), pk=lesson_id)
+        return redirect("processor_unit", processor_id, lesson.position)
     subsections = list(section.subsections.annotate(
         lesson_count=Count("lessons", distinct=True),
         opened_count=Count("lessons__progress", filter=Q(lessons__progress__student=student), distinct=True),
@@ -363,7 +382,8 @@ def _question_for_student(student, course_id, section_id, lesson_id, question_id
     question = get_object_or_404(visible_questions.select_related("lesson"),
                                  pk=question_id, lesson_id=lesson_id, lesson__section_id=section_id,
                                  lesson__section__course_id=course_id, lesson__section__course__published=True,
-                                 lesson__section__course__grade=student.grade, active=True)
+                                 lesson__section__course__grade=student.grade,
+                                 lesson__section__processor_versions__isnull=True, active=True)
     _require_prerequisites(student, question.lesson)
     return question
 

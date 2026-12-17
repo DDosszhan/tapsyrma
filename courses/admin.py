@@ -15,7 +15,16 @@ from exams.models import Exam
 
 from .models import Course, Lesson, LessonAnswer, LessonProgress, LessonQuestion, PortableChapterSource, Section
 from .practice import prepare_structured_controls
-from .views import _display_blocks
+from .views import _display_blocks, _processor_id
+
+
+def _processor_redirect(request, section, view, *args):
+    chapter_id = _processor_id(section)
+    if not chapter_id:
+        return None
+    if not request.user.is_superuser and section.course.created_by_id != request.user.pk:
+        raise PermissionDenied
+    return redirect(view, chapter_id, *args)
 
 
 class SectionInline(admin.TabularInline):
@@ -25,7 +34,7 @@ class SectionInline(admin.TabularInline):
     fields = ["position", "title", "description", "published"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).filter(parent__isnull=True)
+        return super().get_queryset(request).filter(parent__isnull=True).exclude(processor_versions__active=True)
 
 
 class LessonInline(admin.TabularInline):
@@ -74,6 +83,19 @@ class SectionAdmin(admin.ModelAdmin):
     search_fields = ["title", "course__title", "parent__title"]
     inlines = [LessonInline]
 
+    def has_change_permission(self, request, obj=None):
+        if obj and _processor_id(obj) and not request.user.is_superuser and obj.course.created_by_id != request.user.pk:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return not (obj and _processor_id(obj)) and super().has_delete_permission(request, obj)
+
+    def get_inlines(self, request, obj=None):
+        if obj and _processor_id(obj):
+            return []
+        return super().get_inlines(request, obj)
+
     @admin.display(description="Chapter status")
     def publication_status(self, obj):
         chapter = obj.parent if obj.parent_id else obj
@@ -83,6 +105,8 @@ class SectionAdmin(admin.ModelAdmin):
         return ["published"] if obj and obj.parent_id else super().get_exclude(request, obj)
 
     def get_readonly_fields(self, request, obj=None):
+        if obj and _processor_id(obj):
+            return ["course", "parent", "position", "title"]
         if obj and obj.parent_id:
             return [*super().get_readonly_fields(request, obj), "publication_status"]
         return super().get_readonly_fields(request, obj)
@@ -94,7 +118,7 @@ class SectionAdmin(admin.ModelAdmin):
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "parent":
-            kwargs["queryset"] = Section.objects.filter(parent__isnull=True)
+            kwargs["queryset"] = Section.objects.filter(parent__isnull=True).exclude(processor_versions__active=True)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def get_urls(self):
@@ -137,6 +161,9 @@ class SectionAdmin(admin.ModelAdmin):
         section = get_object_or_404(self.get_queryset(request), pk=object_id)
         if not self.has_view_permission(request, section):
             raise PermissionDenied
+        processor = _processor_redirect(request, section, "processor_insights")
+        if processor:
+            return processor
         context = {
             **self.admin_site.each_context(request),
             "title": "Objective mastery",
@@ -193,6 +220,9 @@ class SectionAdmin(admin.ModelAdmin):
                                     pk=object_id)
         if not self.has_view_permission(request, section):
             raise PermissionDenied
+        processor = _processor_redirect(request, section, "processor_teacher")
+        if processor:
+            return processor
         lesson_admin = self.admin_site.get_model_admin(Lesson)
         lessons = [lesson for lesson in section.lessons.all() if lesson_admin.has_view_permission(request, lesson)]
         topics = [topic for topic in section.subsections.all() if self.has_view_permission(request, topic)]
@@ -236,6 +266,22 @@ class LessonAdmin(admin.ModelAdmin):
     search_fields = ["title", "section__title", "section__course__title"]
     inlines = [LessonQuestionInline]
 
+    def has_change_permission(self, request, obj=None):
+        return not (obj and _processor_id(obj.section)) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return not (obj and _processor_id(obj.section)) and super().has_delete_permission(request, obj)
+
+    def get_inlines(self, request, obj=None):
+        if obj and _processor_id(obj.section):
+            return []
+        return super().get_inlines(request, obj)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "section":
+            kwargs["queryset"] = Section.objects.exclude(processor_versions__active=True)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
     def get_exclude(self, request, obj=None):
         if obj is None or obj.lesson_type == Lesson.Type.MIXED:
             return ["unit_id", "lesson_type", "estimated_minutes", "objective_ids", "prerequisites",
@@ -251,6 +297,9 @@ class LessonAdmin(admin.ModelAdmin):
                                    pk=object_id)
         if not self.has_view_permission(request, lesson):
             raise PermissionDenied
+        processor = _processor_redirect(request, lesson.section, "processor_preview", lesson.position)
+        if processor:
+            return processor
         section_admin = self.admin_site.get_model_admin(Section)
         question_admin = self.admin_site.get_model_admin(LessonQuestion)
         can_preview_questions = question_admin.has_view_permission(request)
@@ -277,6 +326,15 @@ class LessonQuestionAdmin(admin.ModelAdmin):
     list_filter = ["kind", "active", "lesson__section__course"]
     search_fields = ["prompt", "lesson__title"]
     readonly_fields = ["revision"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).exclude(lesson__section__processor_versions__active=True)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "lesson":
+            kwargs["queryset"] = Lesson.objects.exclude(section__processor_versions__active=True)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
     fieldsets = [
         (None, {"fields": ["lesson", "position", "active", "kind", "points", "prompt", "revision",
                            "question_id", "objective_ids", "metadata"]}),

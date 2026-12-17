@@ -1,0 +1,30 @@
+<div class="pf-grid-wrap" {% if scratch %}data-scratch{% else %}data-trace{% endif %}="{{ task.id }}">
+  <p class="pf-keys" id="pf-keys-{{ task.id }}">Use arrow keys to move between cells. Enter moves down. Tab moves across.
+    <a href="#pf-skip-{{ task.id }}">Skip table ↓</a>
+  </p>
+  <div class="pf-table-scroll" role="region" tabindex="0" aria-label="{% if scratch %}Working{% else %}Answer{% endif %} table" aria-describedby="pf-keys-{{ task.id }}">
+    <table class="pf-grid">
+      <caption class="pf-sr">Question {{ task.position }} · {% if scratch %}Unmarked working table{% else %}Trace table{% endif %}</caption>
+      <thead>
+        <tr><th scope="col">Step</th>{% for label in grid.columns %}<th scope="col">{{ label }}</th>{% endfor %}</tr>
+        {% if grid.initial %}
+          <tr class="pf-initial"><th scope="row">Start</th>{% for value in grid.initial %}<td>{{ value }}</td>{% endfor %}</tr>
+        {% endif %}
+      </thead>
+      <tbody>
+        {% for step in grid.rows %}
+          <tr>
+            <th scope="row">{{ step }}</th>
+            {% for label in grid.columns %}
+              <td><input type="text" size="1" aria-label="Step {{ step }}, {{ label }}" maxlength="{{ grid.limit }}" autocapitalize="off" autocorrect="off" spellcheck="false"></td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="pf-skip-{{ task.id }}" tabindex="-1" class="pf-grid-footer">
+    <span data-cell-address></span>
+    {% if scratch and not preview %}<button type="button" class="pf-link" data-add-row>+ Add row</button>{% endif %}
+  </div>
+</div>

@@ -1,0 +1,17 @@
+{% if not preview %}
+  <footer class="pf-actions"{% if independent %} id="pf-submission"{% endif %} hidden>
+    <div class="pf-status">
+      <span data-attempt></span>
+      <strong data-save-state role="status"></strong>
+      <button type="button" class="pf-link" data-wire="save" hidden>Save now</button>
+    </div>
+    <div class="pf-buttons">
+      <button type="button" class="pf-link" data-appeal hidden>Request review</button>
+      <button type="button" class="pf-link" data-wire="retry" hidden>Try again</button>
+      <button type="submit" class="proc-btn" data-wire="submit">
+        {% if independent %}Submit entire {% if form %}paper{% else %}unit{% endif %}{% elif meta.type == "learn" %}Check answer{% else %}Submit task{% endif %}
+      </button>
+    </div>
+  </footer>
+  <div data-recovery class="pf-recovery" hidden></div>
+{% endif %}

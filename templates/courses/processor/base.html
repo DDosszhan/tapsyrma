@@ -1,0 +1,12 @@
+{% extends "portal/base.html" %}{% load course_assets %}
+{% block title %}Processor Fundamentals{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% course_asset 'courses/processor.css' %}">
+{% block processor_head %}{% endblock %}
+{% endblock %}
+{% block main %}
+<div class="processor">
+  {% if messages %}{% for message in messages %}<p class="proc-card" role="status">{{ message }}</p>{% endfor %}{% endif %}
+  {% block processor %}{% endblock %}
+</div>
+{% endblock %}
