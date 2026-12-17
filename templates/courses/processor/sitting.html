@@ -1,15 +1,26 @@
-{% extends "courses/processor/base.html" %}{% load course_assets %}
+{% extends "courses/processor/learner.html" %}{% load course_assets %}
+{% block title %}Chapter 4 assessment{% endblock %}
 {% block processor_head %}
   {% if received %}<script src="{% course_asset 'courses/processor-recovery.js' %}" defer></script>{% endif %}
 {% endblock %}
 {% block processor %}
 {% if received %}{{ received|json_script:"processor-received" }}{% endif %}
-<main>
-<a href="{% url 'processor_overview' chapter.pk %}">← Processor Fundamentals</a>
-<p class="proc-kicker">Unit 39 · Independent assessment</p>
-<h1>Chapter 4 assessment</h1>
+<nav class="course-breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'processor_overview' chapter.pk %}">Processor Fundamentals</a>
+  {% include "courses/unit/icon.html" with name="chevron" %} Unit 39
+</nav>
+<article class="lesson-panel pf-assessment">
+<header class="unit-header">
+  <div class="unit-identity">
+    <span class="unit-type">{% include "courses/unit/icon.html" with name="time" %} Assessment</span>
+    Unit 39
+  </div>
+  <h1>Chapter 4 assessment</h1>
+  <div class="unit-facts"><span>{% include "courses/unit/icon.html" with name="lock" %} Independent assessment</span></div>
+  {% include "courses/unit/emblem.html" only %}
+</header>
 {% for item in forms %}
-<section class="proc-card">
+<section class="proc-welcome">
   <h2>{% if item.code == 'B' %}Retake B{% else %}Form A{% endif %} · 45 marks</h2>
   {% if item.state == "receipt" %}
     <p>{% if item.closed %}<strong>Closed by teacher.</strong> Your last saved work was submitted.
@@ -22,6 +33,6 @@
   <form method="post" action="{% url 'processor_start' chapter.pk item.code %}">{% csrf_token %}<button class="proc-btn">Start {{ item.code }}</button></form>
   {% endif %}
 </section>
-{% empty %}<p>Your teacher has not opened a sitting for you.</p>{% endfor %}
-</main>
+{% empty %}<p class="proc-welcome">Your teacher has not opened a sitting for you.</p>{% endfor %}
+</article>
 {% endblock %}

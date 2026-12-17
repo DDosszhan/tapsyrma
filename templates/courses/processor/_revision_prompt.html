@@ -1,5 +1,5 @@
 {% load course_content %}
-<article class="proc-card revision-prompt" id="extra-{{ item.id }}">
+<article class="revision-prompt" id="extra-{{ item.id }}">
   <p class="proc-muted">Unit {{ item.position|stringformat:"02d" }} · {% if item.offset %}Day {{ item.offset }} · Due {{ item.due_date|date:"j M" }}{% else %}Challenge{% endif %}</p>
   <h3>{{ item.topics|join:" · " }}</h3>
   {% if request.GET.activity == item.id or not request.GET.activity and forloop.first and item.offset %}
@@ -11,6 +11,6 @@
       <button class="proc-btn" type="submit">Save and check</button>
     </form>
   {% else %}
-    <a href="?activity={{ item.id|urlencode }}#extra-{{ item.id }}">Open activity →</a>
+    <a href="?activity={{ item.id|urlencode }}#extra-{{ item.id }}">Open activity {% include "courses/unit/icon.html" with name="chevron" %}</a>
   {% endif %}
 </article>

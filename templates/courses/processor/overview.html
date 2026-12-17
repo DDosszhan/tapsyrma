@@ -1,40 +1,75 @@
-{% extends "courses/processor/base.html" %}
-{% block processor %}
-<main>
-<header class="proc-head">
-  <a href="{% if preview %}{% url 'admin:courses_section_changelist' %}{% else %}{% url 'course_detail' chapter.section.course_id %}{% endif %}">← {{ chapter.section.course.title }}</a>
-  <p class="proc-kicker">Chapter 4 · 9618 · Grade 10 {% if preview %} · Teacher preview · {{ chapter.section.published|yesno:"Published,Draft" }}{% endif %}</p>
-  <h1>Processor Fundamentals</h1>
-  <div class="proc-actions">
-  {% if preview %}
-    <a class="proc-btn" href="{% url 'processor_insights' chapter.pk %}">Class insights</a>
-    <a class="proc-btn secondary" href="{% url 'processor_preview_form' chapter.pk 39 'B' %}">Preview retake B</a>
-  {% else %}
-    <a class="proc-btn" href="{% url 'processor_analytics' chapter.pk %}">My progress</a>
-    <a class="proc-btn secondary" href="{% url 'processor_revision' chapter.pk %}">Revision{% if due_count %} · {{ due_count }} due{% endif %}</a>
-  {% endif %}
+{% extends "courses/base.html" %}
+{% load course_assets %}
+{% block title %}Processor Fundamentals · Chapter map{% endblock %}
+{% block head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% course_asset 'courses/processor-map.css' %}">
+{% endblock %}
+{% block content %}
+<div class="processor-map-nav">
+  <div class="course-breadcrumb">
+    <a href="{% url 'course_detail' chapter.section.course_id %}" title="{{ chapter.section.course.title }}">{{ subject }}</a>
+    {% include "courses/unit/icon.html" with name="chevron" %} Chapter 4
   </div>
-</header>
-{% if preview %}{% block controls %}{% endblock %}{% endif %}
-{% for row in rows %}
-{% ifchanged row.section %}<h2>{% if row.section == '4.1' %}4.1 · CPU architecture{% elif row.section == '4.2' %}4.2 · Assembly language{% elif row.section == '4.3' %}4.3 · Bit manipulation{% else %}Chapter review and assessment{% endif %}</h2>{% endifchanged %}
-<div class="proc-row{% if row.locked %} locked{% endif %}">
-  <span class="proc-num">{{ row.position|stringformat:"02d" }}</span>
-  <div>
-    <small>{{ row.kind|title }} · {{ row.marks }} marks</small>
-    {% if row.locked %}<strong>{{ row.title }}</strong>
-    {% elif preview %}<a href="{% url 'processor_preview' chapter.pk row.position %}">{{ row.title }}</a>
-    {% else %}<a href="{% url 'processor_unit' chapter.pk row.position %}">{{ row.title }}</a>{% endif %}
-  </div>
-  <span class="proc-state">
-    {% if row.locked %}Complete previous unit
-    {% elif preview %}Preview
-    {% elif row.score != None %}Best by task {{ row.score }}/{{ row.marks }} · {% if row.done %}Completed ✓{% else %}Needs revision{% endif %}
-      {% if row.revised %}<small>Open units and review dates stay the same.</small>{% endif %}
-    {% elif row.done %}Completed ✓
-    {% else %}Open →{% endif %}
-  </span>
+  <nav aria-label="Chapter tools">
+    <a href="{% url 'processor_analytics' chapter.pk %}">{% include "courses/unit/icon.html" with name="objectives" %} My progress</a>
+    <a href="{% url 'processor_revision' chapter.pk %}">{% include "courses/unit/icon.html" with name="reset" %} Revision{% if due_count %} · {{ due_count }} due{% endif %}</a>
+  </nav>
 </div>
-{% endfor %}
-</main>
+{% for message in messages %}<p class="course-message" role="status">{{ message }}</p>{% endfor %}
+<section class="chapter-map processor-map">
+  <header class="map-header">
+    <div>
+      <span class="map-label">{% include "courses/unit/icon.html" with name="grid" %} Chapter map</span>
+      <h1>Processor Fundamentals</h1>
+      <div class="map-progress">
+        <progress value="{{ completed_count }}" max="{{ rows|length }}" aria-label="Units completed"></progress>
+        {{ completed_count }} of {{ rows|length }} units completed
+      </div>
+    </div>
+    {% if target %}
+      <a class="map-continue" data-continue-unit="{{ target.position }}" href="{% url 'processor_unit' chapter.pk target.position %}">
+        {% if target.kind == "assessment" %}View assessment{% elif started %}Continue learning{% else %}Start learning{% endif %}
+        {% include "courses/unit/icon.html" with name="chevron" %}
+        <small>Unit {{ target.position|stringformat:"02d" }} · {{ target.title }}</small>
+      </a>
+    {% else %}
+      <a class="map-continue" href="{% url 'processor_revision' chapter.pk %}">
+        Review chapter {% include "courses/unit/icon.html" with name="chevron" %}
+        <small>Revisit your topics</small>
+      </a>
+    {% endif %}
+  </header>
+  {% regroup rows by heading as groups %}
+  {% for group in groups %}
+    <h2 id="group-{{ forloop.counter }}">{{ group.grouper }}</h2>
+    <ol class="unit-rows" aria-labelledby="group-{{ forloop.counter }}" start="{{ group.list.0.position }}">
+      {% for row in group.list %}
+        <li>
+          <a {% if row.locked %}role="link" aria-disabled="true" title="Complete {{ row.requires }} first"{% else %}href="{% url 'processor_unit' chapter.pk row.position %}"{% endif %}
+             data-map-unit="{{ row.position }}"
+             class="{% if row.kind == 'assessment' %}assessment-link{% else %}lesson-tab kind-{{ row.icon }}{% endif %}{% if row.opened %} is-opened{% endif %}{% if row.done %} is-completed{% endif %}">
+            <span class="row-index">{{ row.position|stringformat:"02d" }}</span>
+            <span class="row-type">{% include "courses/unit/icon.html" with name=row.icon %}{{ row.kind|title }}</span>
+            <span class="row-title">{{ row.title }}{% if row.revised %}<small>Open units and review dates stay the same.</small>{% endif %}</span>
+            {% if row.locked %}
+              <span data-unit-status>{{ row.marks }} mark{{ row.marks|pluralize }}<span class="unit-visually-hidden"> · Complete {{ row.requires }} first</span></span>
+              {% include "courses/unit/icon.html" with name="lock" %}
+            {% else %}
+              <span data-unit-status {% if row.score != None %}title="Best by task {{ row.score }}/{{ row.marks }} · {% if row.done %}Completed{% else %}Needs revision{% endif %}"{% else %}title="{{ row.marks }} mark{{ row.marks|pluralize }}"{% endif %}>
+                {% if row.score != None %}
+                  <span class="unit-visually-hidden">Best by task {{ row.score }}/{{ row.marks }} · </span>
+                  {% if row.done %}Completed{% else %}Needs revision <span aria-hidden="true">· {{ row.score }}/{{ row.marks }}</span>{% endif %}
+                {% elif row.done %}Completed
+                {% elif row.opened %}Opened
+                {% else %}Not opened{% endif %}
+              </span>
+              {% include "courses/unit/icon.html" with name="chevron" %}
+            {% endif %}
+          </a>
+        </li>
+      {% endfor %}
+    </ol>
+  {% endfor %}
+</section>
 {% endblock %}

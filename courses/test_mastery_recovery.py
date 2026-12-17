@@ -146,8 +146,11 @@ class MasteryRecoveryTests(TestCase):
         with patch("courses.jobs.grade_open", return_value={"score": 3}):
             check_answer(original)
         self.assertIsNone(LessonAnswer.objects.get(pk=original.pk).score)
-        self.make_stale(second)
-        third, kind = claim_job()
+        # Advance the clock rather than rewriting a lease and reclaiming it
+        # in the same clock tick (particularly on Windows).
+        with patch("django.utils.timezone.now", return_value=second.grading_started_at + timedelta(minutes=11)):
+            third, kind = claim_job()
+        self.assertNotEqual(third.grading_started_at, second.grading_started_at)
         self.assertEqual((third.pk, kind), (original.pk, "grading"))
         with patch("courses.jobs.grade_open", return_value={"score": 3}):
             check_answer(second)
@@ -158,6 +161,54 @@ class MasteryRecoveryTests(TestCase):
             check_answer(third)
         original.refresh_from_db()
         self.assertEqual(original.score, 2)
+
+    def test_scored_rows_including_zero_are_never_reclaimed_or_sent_to_ai(self):
+        for status, score in (("error", 0), ("pending", 1), ("grading", 2)):
+            item = self.answer(status, score=score)
+            with patch("courses.jobs.grade_open") as grade:
+                check_answer(item)
+                grade.assert_not_called()
+            item.refresh_from_db()
+            self.assertEqual((item.status, item.score), (status, score))
+        self.assertEqual(claim_job(), (None, None))
+
+    def test_an_existing_zero_blocks_a_stale_job_before_and_after_the_ai_call(self):
+        item = self.answer("grading")
+
+        def save_zero(*args, **kwargs):
+            LessonAnswer.objects.filter(pk=item.pk).update(score=0, criteria_scores=[0])
+            return {"score": 3, "criteria": [3]}
+
+        with patch("courses.jobs.grade_open", side_effect=save_zero) as grade:
+            check_answer(item)
+            check_answer(LessonAnswer(pk=item.pk, question=self.question, question_revision=self.question.revision,
+                                      answer="Original response", status="grading"))
+            grade.assert_called_once()
+        item.refresh_from_db()
+        self.assertEqual((item.score, item.criteria_scores), (0, [0]))
+        self.assertFalse(LessonProgress.objects.exists())
+
+    def test_mixed_lesson_legacy_open_answer_can_be_retried_without_an_image(self):
+        self.lesson.lesson_type = Lesson.Type.MIXED
+        self.lesson.save(update_fields=["lesson_type"])
+        self.question.grading_criterion = "1: First reason\n1: Second reason\n1: Third reason"
+        self.question.save()
+        original = self.answer("error", text="Speed, cost, power")
+        other = self.answer("error", score=0)
+        from .admin import LessonAnswerAdmin
+        LessonAnswerAdmin(LessonAnswer, None).retry_failed(None, LessonAnswer.objects.all())
+        job, kind = claim_job()
+        self.assertEqual((job.pk, kind), (original.pk, "grading"))
+        with patch("exams.ai.structured_response", return_value={
+            "needs_review": False, "criteria": [{"score": 1, "evidence": word}
+                                               for word in ("Speed", "cost", "power")],
+        }) as api:
+            check_answer(job)
+            api.assert_called_once()
+        original.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual((original.status, original.score, original.criteria_scores), ("correct", 3, [1, 1, 1]))
+        self.assertEqual((other.status, other.score), ("error", 0))
 
     def test_skip_unrelated_errors_and_other_revisions(self):
         archived = self.answer(LessonAnswer.Status.ERROR)

@@ -1,38 +1,50 @@
-{% extends "courses/processor/base.html" %}
+{% extends "courses/processor/learner.html" %}
 {% load course_assets %}
+{% block title %}My progress · Processor Fundamentals{% endblock %}
 {% block processor_head %}<link href="{% course_asset 'courses/processor-analytics.css' %}" rel="stylesheet">{% endblock %}
 {% block processor %}
-<main class="proc-evidence">
-  <a href="{% url 'processor_overview' chapter.pk %}">← Processor Fundamentals</a>
-  <header class="proc-head">
-    <div>
-      <h1>My progress</h1>
-      <p>Compare your first and latest reviewed answers for each task.</p>
+<nav class="course-breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'processor_overview' chapter.pk %}">Processor Fundamentals</a>
+  {% include "courses/unit/icon.html" with name="chevron" %} My progress
+</nav>
+<div class="proc-evidence proc-study">
+  <section class="chapter-map" aria-label="Reviewed results">
+    <header class="map-header">
+      <div>
+        <span class="map-label">{% include "courses/unit/icon.html" with name="objectives" %} Chapter 4</span>
+        <h1>My progress</h1>
+        <p class="proc-muted">Compare your first and latest reviewed marks for each task.</p>
+      </div>
+      <a class="proc-btn" href="{% url 'processor_revision' chapter.pk %}">{% include "courses/unit/icon.html" with name="reset" %} Revision{% if due_count %} · {{ due_count }} due{% endif %}</a>
+    </header>
+    <div class="evidence-cards">
+      {% for activity in activities %}
+        <article class="study-result unit-{{ activity.name|slugify }}">
+          <h2>
+            {% if activity.name == 'Learn' %}{% include "courses/unit/icon.html" with name="theory" %}
+            {% elif activity.name == 'Practice' or activity.name == 'Mastery' %}{% include "courses/unit/icon.html" with name=activity.name|lower %}
+            {% else %}{% include "courses/unit/icon.html" with name="questions" %}{% endif %}
+            {{ activity.name }}
+          </h2>
+          {% with marks=activity.marks %}
+            <p class="evidence-figure{% if not marks.possible %} is-empty{% endif %}">
+              {% if marks.possible %}{{ marks.comparison }}{% else %}No results yet{% endif %}
+            </p>
+            <progress value="{{ marks.possible }}" max="{{ activity.planned }}" aria-label="Reviewed marks in {{ activity.name }}"></progress>
+            <p class="proc-muted">{{ marks.possible }} of {{ activity.planned }} marks reviewed</p>
+            {% if activity.retries or marks.hints or marks.carried %}
+              <ul class="evidence-meta">
+                {% if activity.retries %}<li>{{ activity.retries }} {{ activity.retries|pluralize:"retry,retries" }}</li>{% endif %}
+                {% if marks.hints %}<li>{{ marks.hints }} first-attempt hint{{ marks.hints|pluralize }}</li>{% endif %}
+                {% if marks.carried %}<li>{{ marks.carried }} follow-through mark{{ marks.carried|pluralize }}</li>{% endif %}
+              </ul>
+            {% endif %}
+          {% endwith %}
+        </article>
+      {% endfor %}
     </div>
-    <a class="proc-btn" href="{% url 'processor_revision' chapter.pk %}">Revision{% if due_count %} · {{ due_count }} due{% endif %}</a>
-  </header>
-  <section class="evidence-cards" aria-label="Reviewed results">
-    {% for activity in activities %}
-      <article class="proc-card">
-        <h2>{{ activity.name }}</h2>
-        {% with marks=activity.marks %}
-          <p class="evidence-figure">
-            {% if marks.possible %}{{ marks.comparison }}{% else %}No results yet{% endif %}
-          </p>
-          <progress value="{{ marks.possible }}" max="{{ activity.planned }}" aria-label="Reviewed marks in {{ activity.name }}"></progress>
-          <p class="proc-muted">{{ marks.possible }} of {{ activity.planned }} marks reviewed</p>
-          {% if activity.retries or marks.hints or marks.carried %}
-            <ul class="evidence-meta">
-              {% if activity.retries %}<li>{{ activity.retries }} {{ activity.retries|pluralize:"retry,retries" }}</li>{% endif %}
-              {% if marks.hints %}<li>{{ marks.hints }} first-attempt hint{{ marks.hints|pluralize }}</li>{% endif %}
-              {% if marks.carried %}<li>{{ marks.carried }} follow-through mark{{ marks.carried|pluralize }}</li>{% endif %}
-            </ul>
-          {% endif %}
-        {% endwith %}
-      </article>
-    {% endfor %}
+    {% if pending %}<p class="study-pending" role="status">{% include "courses/unit/icon.html" with name="time" %} {{ pending }} submission{{ pending|pluralize }} awaiting review. Results will update after marking.</p>{% endif %}
   </section>
-  {% if pending %}<p role="status">{{ pending }} submission{{ pending|pluralize }} awaiting review. Results will update after marking.</p>{% endif %}
   {% if recommendations %}
     <section class="proc-card">
       <h2>What to revisit</h2>
@@ -43,12 +55,12 @@
               <strong>{{ topic.name }}</strong>
               <p class="proc-muted">{{ topic.source }} · {{ topic.missed }} mark{{ topic.missed|pluralize }} missed</p>
             </div>
-            <a href="{% url 'processor_unit' chapter.pk topic.target %}{% if topic.question %}#question-{{ topic.question }}{% endif %}">{{ topic.label }} in Unit {{ topic.target|stringformat:"02d" }}{% if topic.question %} · Q{{ topic.question }}{% endif %} →</a>
+            <a href="{% url 'processor_unit' chapter.pk topic.target %}{% if topic.question %}#question-{{ topic.question }}{% endif %}">{{ topic.label }} in Unit {{ topic.target|stringformat:"02d" }}{% if topic.question %} · Q{{ topic.question }}{% endif %} {% include "courses/unit/icon.html" with name="chevron" %}</a>
           </li>
         {% endfor %}
       </ul>
     </section>
   {% endif %}
   {% include 'courses/processor/_objective_table.html' %}
-</main>
+</div>
 {% endblock %}

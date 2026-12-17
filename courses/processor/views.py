@@ -18,29 +18,52 @@ from .models import ProcessorAppeal, ProcessorAssignment, ProcessorAttempt, Proc
 from .presentation import present
 
 
+SECTION_TITLES = {
+    "4.1": "4.1 · CPU architecture",
+    "4.2": "4.2 · Assembly language",
+    "4.3": "4.3 · Bit manipulation",
+    "chapter": "Chapter review and assessment",
+}
+MAP_ICONS = {"learn": "theory", "practice": "practice", "mastery": "mastery", "assessment": "time"}
+
+
 def page(request, name, chapter, **context):
     # Do not hand a template the revision's private payload or archive relation.
     index = {"pk": chapter.pk, "section": {
         "course_id": chapter.section.course_id, "course": {"title": chapter.section.course.title},
         "published": chapter.section.published,
     }}
-    return render(request, "courses/processor/" + name + ".html", {"chapter": index, **context})
+    learner_layout = name in {"overview", "unit", "mastery_start", "sitting", "analytics", "revision"}
+    return render(request, "courses/processor/" + name + ".html",
+                  {"chapter": index, "chapter_design": learner_layout, **context})
 
 
-def rows(chapter, student=None):
+def rows(chapter, student=None, *, attempts=None):
     unlocked_by = progress(chapter, student) if student else set()
     units = chapter.payload["units"]
-    practice = analytics.practice_results(units, analytics.practice_attempts(chapter, student)) if student else {}
+    labels = {unit["meta"]["id"]: f'Unit {unit["position"]:02d}' for unit in units}
+    opened = set()
+    practice = {}
+    if student:
+        opened = set(LessonProgress.objects.filter(
+            student=student, lesson__section=chapter.section, completed_at__isnull=True,
+        ).values_list("lesson__unit_id", flat=True))
+        if attempts is None:
+            attempts = analytics.practice_attempts(chapter, student)
+        practice = analytics.practice_results(units, attempts)
     result = []
     for unit in units:
         m = unit["meta"]
         current = practice.get(unit["position"])
         granted = m["id"] in unlocked_by
         done = granted and (not current or current.full_credit_date is not None)
+        missing = [labels.get(key, "previous unit") for key in m["prerequisites"] if key not in unlocked_by]
         result.append(dict(position=unit["position"], title=m["title"], kind=m["type"], section=m["section"],
+                           heading=SECTION_TITLES.get(m["section"], m["section"]), icon=MAP_ICONS[m["type"]],
+                           requires=", ".join(missing), opened=granted or m["id"] in opened,
                            marks=m["marks"], done=done, count=len(unit["questions"]),
                            score=current.score if current else None, revised=granted and not done,
-                           locked=bool(student and set(m["prerequisites"]) - unlocked_by)))
+                           locked=bool(student and missing)))
     return result
 
 
@@ -50,8 +73,13 @@ def overview(request, chapter_id):
     current = active_work(chapter, student)
     if current:
         return redirect("processor_unit", chapter.pk, current)
-    return page(request, "overview", chapter, rows=rows(chapter, student),
-                due_count=analytics.due_count(chapter, student))
+    attempts = analytics.practice_attempts(chapter, student)
+    lessons = rows(chapter, student, attempts=attempts)
+    target = next((item for item in lessons if not item["locked"] and not item["done"]), None)
+    return page(request, "overview", chapter, subject=chapter.section.course.subject,
+                rows=lessons, target=target, started=any(item["opened"] for item in lessons),
+                completed_count=sum(item["done"] for item in lessons),
+                due_count=analytics.due_count(chapter, student, attempts=attempts))
 
 
 def _result(unit, attempt):
@@ -178,8 +206,13 @@ def unit_view(request, chapter_id, position, form="", *, preview=False):
     asset_url, labs = links(chapter, unit, preview)
     data = present(unit, asset_url, independent=independent, sessions=sessions, preview=preview)
     paper = "paper.pdf" if position >= 38 else "paper.md"
+    if not independent and not preview:
+        for task in data["tasks"]:
+            task["submitted"] = sessions[task["id"]]["submitted"]
     return page(request, "unit", chapter, position=position, form=form, **data, preview=preview, labs=labs,
                 sessions=sessions, deadline=deadline, independent=independent,
+                unit_badge={"lesson_type": MAP_ICONS[unit["meta"]["type"]]},
+                submitted_count=sum(task.get("submitted", False) for task in data["tasks"]),
                 independent_session=sessions.get(""),
                 meta={k: unit["meta"][k] for k in ("title", "type", "id", "marks")},
                 index_url=reverse("processor_teacher" if preview else "processor_overview", args=[chapter.pk]),

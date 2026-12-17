@@ -22,6 +22,7 @@ def _grading_queue(now, stale):
         (Q(status=status.PENDING) & ready_for_grading(now))
         | (Q(status=status.GRADING) & (Q(grading_started_at__isnull=True) | Q(grading_started_at__lt=stale)))
         | Q(status=status.ERROR, pk__in=failed.values("pk")),
+        score__isnull=True,
     )
 
 
@@ -74,6 +75,7 @@ class Command(BaseCommand):
                 if kind == "grading":
                     LessonAnswer.objects.filter(
                         pk=answer.pk, status=LessonAnswer.Status.GRADING, grading_started_at=answer.grading_started_at,
+                        score__isnull=True,
                     ).update(**retry_fields(answer), review_reason="")
                 else:
                     LessonAnswer.objects.filter(pk=answer.pk,

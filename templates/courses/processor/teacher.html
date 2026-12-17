@@ -1,5 +1,15 @@
-{% extends "courses/processor/overview.html" %}
-{% block controls %}
+{% extends "courses/processor/base.html" %}
+{% block processor %}
+<main>
+<header class="proc-head">
+  <a href="{% url 'admin:courses_section_changelist' %}">← {{ chapter.section.course.title }}</a>
+  <p class="proc-kicker">Chapter 4 · 9618 · Grade 10 · Teacher preview · {{ chapter.section.published|yesno:"Published,Draft" }}</p>
+  <h1>Processor Fundamentals</h1>
+  <div class="proc-actions">
+    <a class="proc-btn" href="{% url 'processor_insights' chapter.pk %}">Class insights</a>
+    <a class="proc-btn secondary" href="{% url 'processor_preview_form' chapter.pk 39 'B' %}">Preview retake B</a>
+  </div>
+</header>
 <section id="work" class="proc-card proc-admin">
   <h2>Marking and access</h2>
   <form class="proc-actions" method="get" action="#work">
@@ -105,4 +115,16 @@
     <a href="{% url 'processor_resource' chapter.pk 'Private-Guide.pdf' %}">Private teacher guide</a></div>
   </details>
 </section>
+{% for row in rows %}
+  {% ifchanged row.section %}<h2>{{ row.heading }}</h2>{% endifchanged %}
+  <div class="proc-row">
+    <span class="proc-num">{{ row.position|stringformat:"02d" }}</span>
+    <div>
+      <small>{{ row.kind|title }} · {{ row.marks }} marks</small>
+      <a href="{% url 'processor_preview' chapter.pk row.position %}">{{ row.title }}</a>
+    </div>
+    <span class="proc-state">Preview</span>
+  </div>
+{% endfor %}
+</main>
 {% endblock %}

@@ -397,8 +397,10 @@ class LessonAnswerAdmin(admin.ModelAdmin):
 
     @admin.action(permissions=["change"], description="Retry failed grading")
     def retry_failed(self, request, queryset):
-        queryset.filter(status=LessonAnswer.Status.ERROR).update(status=LessonAnswer.Status.PENDING,
-                                                                  review_reason="", grading_started_at=None)
+        queryset.filter(status=LessonAnswer.Status.ERROR, score__isnull=True).update(
+            status=LessonAnswer.Status.PENDING, review_reason="", grading_started_at=None,
+            grading_retry_at=None, grading_failures=None,
+        )
 
 
 @admin.register(LessonProgress)

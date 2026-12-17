@@ -1,31 +1,51 @@
-{% extends "courses/processor/base.html" %}
+{% extends "courses/processor/learner.html" %}
 {% load course_assets %}
 {% block title %}{{ heading }}{% endblock %}
 {% block processor_head %}
   {{ block.super }}
+  <link rel="stylesheet" href="{% course_asset 'courses/unit-progress.css' %}">
   <link rel="stylesheet" href="{% course_asset 'courses/processor-unit.css' %}">
   {% if not preview %}<script src="{% course_asset 'courses/processor-recovery.js' %}" defer></script>{% endif %}
   <script src="{% course_asset 'courses/processor-unit.js' %}" defer></script>
 {% endblock %}
 {% block processor %}
-<div class="pf-unit pf-{{ meta.type }}" data-pf-unit>
-  <header class="pf-header">
-    <div class="pf-top">
-      <a href="{{ index_url }}">← Processor Fundamentals</a>
+<div class="pf-unit pf-{{ meta.type }} unit-{{ unit_badge.lesson_type }}" data-pf-unit>
+  <nav class="unit-path" aria-label="Chapter navigation">
+    <div class="course-breadcrumb">
+      {% if not preview and chapter.section.course_id %}
+        <a href="{% url 'course_detail' chapter.section.course_id %}" title="{{ chapter.section.course.title }}">Computer Science</a>
+        {% include "courses/unit/icon.html" with name="chevron" %}
+      {% endif %}
+      <span>Processor Fundamentals</span>
+    </div>
+    {% if independent and not preview and not independent_session.submitted %}
+      <a class="pf-chapter-link" href="#pf-questions">{% include "courses/unit/icon.html" with name="grid" %} Questions</a>
+    {% else %}
+      <a class="pf-chapter-link" href="{{ index_url }}">{% include "courses/unit/icon.html" with name="grid" %} {% if preview %}Teacher preview{% else %}Chapter map{% endif %}</a>
+    {% endif %}
+  </nav>
+  <article class="lesson-panel">
+  <header class="unit-header">
+    <div class="unit-identity">
+      <span class="unit-type">{% include "courses/unit/icon.html" with name=unit_badge.lesson_type %}{{ meta.type|title }}</span>
+      <span>Unit {{ position|stringformat:"02d" }}</span>
       {% if preview %}<span>Teacher preview · read only</span>{% endif %}
     </div>
-    <p class="pf-kicker">Unit {{ position|stringformat:"02d" }} · {{ meta.type|title }}</p>
     <h1>{{ heading }}</h1>
-    <div class="pf-meta">
-      <span>{{ tasks|length }} question{{ tasks|pluralize }}</span>
-      <span>{{ meta.marks }} marks</span>
-      {% if not deadline %}<span>Untimed</span>{% endif %}
-      {% if paper_url %}<a href="{{ paper_url }}" target="_blank" rel="noopener">Question paper ↗</a>{% endif %}
-      {% if sheet_url %}<a href="{{ sheet_url }}" download>Trace sheet ↓</a>{% endif %}
-      {% if labs and not independent %}<a href="#pf-labs">Simulations ↓</a>{% endif %}
-      {% if meta.type == "learn" %}<a href="#pf-questions">Quick checks ↓</a>{% endif %}
+    <div class="unit-facts">
+      <span>{% include "courses/unit/icon.html" with name="questions" %}<a href="#pf-questions">{{ tasks|length }} question{{ tasks|pluralize }}</a></span>
+      <span>{% include "courses/unit/icon.html" with name="points" %}{{ meta.marks }} mark{{ meta.marks|pluralize }}</span>
+      <span>{% include "courses/unit/icon.html" with name="time" %}{% if deadline %}Timed{% else %}Untimed{% endif %}</span>
     </div>
+    {% include "courses/unit/emblem.html" with current=unit_badge only %}
   </header>
+  {% if paper_url or sheet_url or labs and not independent %}
+    <nav class="pf-resources" aria-label="Unit resources">
+      {% if paper_url %}<a href="{{ paper_url }}" target="_blank" rel="noopener">{% include "courses/unit/icon.html" with name="questions" %} Question paper ↗</a>{% endif %}
+      {% if sheet_url %}<a href="{{ sheet_url }}" download>{% include "courses/unit/icon.html" with name="grid" %} Trace sheet ↓</a>{% endif %}
+      {% if labs and not independent %}<a href="#pf-labs">{% include "courses/unit/icon.html" with name="simulate" %} Simulations ↓</a>{% endif %}
+    </nav>
+  {% endif %}
   {% if independent and not preview %}
     {% if independent_session.closed %}<p role="status"><strong>Closed by teacher.</strong> Your last saved work was submitted.</p>
     {% elif independent_session.timed_out %}<p role="status"><strong>Time expired.</strong> Your last saved work was submitted.</p>{% endif %}
@@ -37,14 +57,18 @@
       <a href="#pf-submission">Submission ↓</a>
     </div>
   {% endif %}
-  <div class="pf-reading{% if meta.type == 'learn' %} proc-card{% endif %}">
+  <div class="pf-reading">
     {% include "courses/processor/_reading.html" with blocks=reading only %}
   </div>
   {% if labs and not independent %}
     <section id="pf-labs" aria-label="Simulations">
       {% for lab in labs %}
         <details class="pf-lab" data-lab="{{ lab.code }}">
-          <summary><span>{{ lab.code }}</span> {{ lab.title }}</summary>
+          <summary>
+            <span class="pf-lab-type">{% include "courses/unit/icon.html" with name="simulate" %} Simulation · {{ lab.code }}</span>
+            <strong>{{ lab.title }}</strong>
+            {% include "courses/unit/icon.html" with name="down" %}
+          </summary>
           <div class="pf-lab-tools">
             <a href="{{ lab.fallback_url }}" target="_blank" rel="noopener">Open static version ↗</a>
             <a href="{{ lab.url }}" target="_blank" rel="noopener">Open in new tab ↗</a>
@@ -59,10 +83,19 @@
     {% if independent %}
       <p>All answers are submitted together. Your first submission is kept.</p>
     {% endif %}
-    <nav class="pf-jumps" aria-label="Go to question">
-      {% for task in tasks %}
-        <a href="#question-{{ task.position }}" aria-label="Question {{ task.position }}">{{ task.position }}</a>
-      {% endfor %}
+    <nav class="unit-progress" aria-label="Go to question">
+      {% if not preview and not independent %}
+        <div class="unit-progress-count">
+          <strong>{{ submitted_count }} of {{ tasks|length }} submitted</strong>
+          <progress value="{{ submitted_count }}" max="{{ tasks|length }}" aria-label="Questions submitted"></progress>
+        </div>
+      {% endif %}
+      <div class="unit-question-links">
+        {% for task in tasks %}
+          <a class="unit-question-link" href="#question-{{ task.position }}" {% if task.submitted %}data-state="submitted"{% endif %}
+             aria-label="Question {{ task.position }}{% if task.submitted %} · Submitted{% endif %}">{{ task.position }}</a>
+        {% endfor %}
+      </div>
     </nav>
     {% if not preview %}
       <p class="pf-alert" role="status" data-backup-warning hidden>Device backup unavailable. Keep this page open until the server confirms each save or submission.</p>
@@ -83,7 +116,7 @@
       </form>
     {% else %}
       {% for task in tasks %}
-        <form data-pf-work="{{ task.id }}" autocomplete="off" method="post">
+        <form class="pf-single" data-pf-work="{{ task.id }}" autocomplete="off" method="post">
           <fieldset class="pf-fields" disabled>
             {% include "courses/processor/_task.html" %}
           </fieldset>
@@ -92,9 +125,15 @@
       {% endfor %}
     {% endif %}
   </section>
-  {% if meta.type == 'practice' and not preview %}
-    <a class="pf-review-link" href="{% url 'processor_revision' chapter.pk %}">Optional retrieval practice and challenges →</a>
+  {% if not independent or preview or independent_session.submitted %}
+    <nav class="unit-neighbours" aria-label="After this unit">
+      <a href="{{ index_url }}"><span>← {% if preview %}Teacher preview{% else %}Chapter map{% endif %}</span>Processor Fundamentals</a>
+      {% if meta.type == 'practice' and not preview %}
+        <a class="unit-next" href="{% url 'processor_revision' chapter.pk %}"><span>Revision →</span>Optional retrieval practice and challenges</a>
+      {% endif %}
+    </nav>
   {% endif %}
+  </article>
   {% if not preview %}
     <dialog class="pf-dialog" data-confirm aria-labelledby="pf-confirm-title">
       <h2 id="pf-confirm-title">Submit all answers?</h2>

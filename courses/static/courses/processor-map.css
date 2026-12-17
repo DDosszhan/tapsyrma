@@ -1,0 +1,56 @@
+/* The map itself shares the chapter typography, controls and rows in unit-navigation.css. */
+.processor-map-nav,
+.processor-map-nav nav,
+.processor-map-nav nav a {
+  display: flex;
+  align-items: center;
+}
+.processor-map-nav {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
+.processor-map-nav nav { gap: 22px; }
+.processor-map-nav nav a {
+  gap: 7px;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: .9rem;
+  font-weight: 640;
+  text-decoration: none;
+}
+.processor-map-nav nav a:hover { text-decoration: underline; }
+.processor-map .map-header > div { min-width: 0; }
+.processor-map .map-continue { flex-shrink: 0; }
+.processor-map h2 {
+  margin: 0;
+  padding: 14px 5%;
+  color: var(--body);
+  background: #f8faff;
+  border-bottom: 1px solid var(--line);
+  font-size: .93rem;
+  font-weight: 700;
+}
+.processor-map ol + h2 { border-top: 1px solid var(--line); }
+.processor-map .unit-rows [aria-disabled] .row-title { color: var(--body); }
+.processor-map .unit-rows [aria-disabled] > .unit-icon { width: 17px; }
+.processor-map .unit-rows [data-unit-status] { max-width: 14rem; }
+@media (max-width: 760px) {
+  .processor-map .unit-rows [data-unit-status] { max-width: 39vw; }
+  .processor-map .unit-rows a[aria-disabled] > .unit-icon {
+    display: block;
+    grid-area: 1 / 3;
+    justify-self: end;
+    height: 16px;
+  }
+  .processor-map .unit-rows [aria-disabled] [data-unit-status] {
+    grid-area: 1 / 3;
+    padding-right: 23px;
+  }
+}
+@media (max-width: 660px) {
+  .processor-map-nav { padding: 12px var(--gutter) 6px; }
+  .processor-map-nav .course-breadcrumb { min-height: 32px; }
+  .processor-map-nav nav a, .processor-map h2 { font-size: .85rem; }
+  .processor-map-nav nav { flex-wrap: wrap; gap: 0 16px; }
+}

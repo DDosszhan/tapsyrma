@@ -1,0 +1,14 @@
+{% extends "courses/base.html" %}
+{% load course_assets %}
+{% block title %}Processor Fundamentals{% endblock %}
+{% block head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% course_asset 'courses/processor.css' %}">
+  {% block processor_head %}{% endblock %}
+{% endblock %}
+{% block content %}
+<div class="processor processor-learner">
+  {% for message in messages %}<p class="course-message" role="status">{{ message }}</p>{% endfor %}
+  {% block processor %}{% endblock %}
+</div>
+{% endblock %}

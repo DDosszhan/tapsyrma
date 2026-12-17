@@ -1,24 +1,25 @@
-{% extends "courses/processor/base.html" %}
-{% load course_assets %}
+{% extends "courses/processor/learner.html" %}
 {% block title %}{{ title }}{% endblock %}
-{% block processor_head %}
-  <link rel="stylesheet" href="{% course_asset 'courses/processor-unit.css' %}">
-{% endblock %}
 {% block processor %}
-<main class="pf-unit pf-mastery">
-  <header class="pf-header">
-    <div class="pf-top">
-      <a href="{% url 'processor_overview' chapter.pk %}">← Processor Fundamentals</a>
+<nav class="course-breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'processor_overview' chapter.pk %}">Processor Fundamentals</a>
+  {% include "courses/unit/icon.html" with name="chevron" %} Unit {{ position|stringformat:"02d" }}
+</nav>
+<article class="lesson-panel unit-mastery">
+  <header class="unit-header">
+    <div class="unit-identity">
+      <span class="unit-type">{% include "courses/unit/icon.html" with name="mastery" %} Mastery</span>
+      Unit {{ position|stringformat:"02d" }}
     </div>
-    <p class="pf-kicker">Unit {{ position|stringformat:"02d" }} · Mastery</p>
     <h1>{{ title }}</h1>
-    <div class="pf-meta">
-      <span>{{ count }} question{{ count|pluralize }}</span>
-      <span>{{ marks }} marks</span>
-      <span>Untimed</span>
+    <div class="unit-facts">
+      <span>{% include "courses/unit/icon.html" with name="questions" %} {{ count }} question{{ count|pluralize }}</span>
+      <span>{% include "courses/unit/icon.html" with name="points" %} {{ marks }} marks</span>
+      <span>{% include "courses/unit/icon.html" with name="time" %} Untimed</span>
     </div>
+    {% include "courses/unit/emblem.html" only %}
   </header>
-  <section class="pf-reading proc-card">
+  <section class="proc-welcome">
     <h2>Before you start</h2>
     <p>Work independently. You have one attempt and will submit all answers together.</p>
     <p>Once you start, the other units and revision activities in this chapter will be locked until you submit.
@@ -29,5 +30,5 @@
       <button class="proc-btn" type="submit">Start Mastery</button>
     </form>
   </section>
-</main>
+</article>
 {% endblock %}

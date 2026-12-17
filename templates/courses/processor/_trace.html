@@ -1,5 +1,5 @@
 <div class="pf-grid-wrap" {% if scratch %}data-scratch{% else %}data-trace{% endif %}="{{ task.id }}">
-  <p class="pf-keys" id="pf-keys-{{ task.id }}">Use arrow keys to move between cells. Enter moves down. Tab moves across.
+  <p class="pf-keys" id="pf-keys-{{ task.id }}"><span class="pf-touch">Swipe to see more columns.</span> Use arrow keys to move between cells. Enter moves down. Tab moves across.
     <a href="#pf-skip-{{ task.id }}">Skip table ↓</a>
   </p>
   <div class="pf-table-scroll" role="region" tabindex="0" aria-label="{% if scratch %}Working{% else %}Answer{% endif %} table" aria-describedby="pf-keys-{{ task.id }}">

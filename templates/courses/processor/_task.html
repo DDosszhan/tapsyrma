@@ -1,7 +1,7 @@
 {% load course_content %}
-<article class="pf-task proc-card" id="question-{{ task.position }}" data-pf-task="{{ task.id }}" aria-labelledby="task-{{ task.position }}">
+<article class="pf-task" id="question-{{ task.position }}" data-pf-task="{{ task.id }}" aria-labelledby="task-{{ task.position }}">
   <header class="pf-label">
-    <h3 id="task-{{ task.position }}">Question {{ task.position }}{% if task.title %} · {{ task.title }}{% endif %}</h3>
+    <h3 id="task-{{ task.position }}">{% include "courses/unit/icon.html" with name="grid" %} Question {{ task.position }}{% if task.title %} · {{ task.title }}{% endif %}</h3>
     <span>{{ task.points }} mark{{ task.points|pluralize }}</span>
   </header>
   <div class="pf-stem">

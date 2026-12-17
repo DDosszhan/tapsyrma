@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
-from exams.ai import grade_open
+from exams.ai import ManualReviewRequired, grade_open
 from exams.models import Question, Student
 
 from .jobs import check_answer, explain_answer
@@ -82,6 +82,53 @@ class OpenFeedbackTests(TestCase):
         api.assert_called_once()
         item.refresh_from_db()
         self.assertEqual((item.score, item.explanation, item.explanation_status), (2, "", "none"))
+
+    def test_failed_transcription_is_regraded_by_original_word_positions(self):
+        item = self.response()
+        item.answer = "The  program\ncan open a file!"
+        item.save(update_fields=["answer"])
+        rejected = self.grade(2)
+        rejected["criteria"][0]["evidence"] = "open a file."
+        fixed = {**self.grade(1), "criteria": [
+            {"score": 1, "first": 4, "last": 6}, {"score": 0, "first": 0, "last": 0},
+        ]}
+        with patch("exams.ai.structured_response", side_effect=[rejected, rejected, fixed]) as api:
+            check_answer(item)
+        item.refresh_from_db()
+        self.assertEqual((item.score, item.criteria_scores, item.status), (1, [1, 0], "incorrect"))
+        self.assertEqual(api.call_count, 3)
+        self.assertTrue(all(call.kwargs["store"] is False for call in api.call_args_list))
+        name, schema, _, content = api.call_args.args
+        self.assertEqual(name, "portable_rubric_spans")
+        self.assertEqual(schema["properties"]["criteria"]["minItems"], 2)
+        self.assertEqual(json.loads(content)["numbered_words"][-1], [6, "file!"])
+        self.assertEqual(json.loads(content)["student_answer"], item.answer)
+        self.assertNotIn("awarded_marks", json.loads(content))
+
+    def test_retried_open_work_uses_spans_and_keeps_original_score_caps(self):
+        item = self.response()
+        item.grading_failures = 5
+        item.save(update_fields=["grading_failures"])
+        result = {**self.grade(2), "criteria": [
+            {"score": 1, "first": 1, "last": 2}, {"score": 1, "first": 3, "last": 5},
+        ]}
+        with patch("exams.ai.structured_response", return_value=result) as api:
+            check_answer(item)
+        api.assert_called_once()
+        self.assertEqual(api.call_args.args[0], "portable_rubric_spans")
+        item.refresh_from_db()
+        self.assertEqual((item.score, item.status, item.grading_failures), (2, "correct", None))
+
+    def test_recovery_refuses_invalid_or_unsupported_spans(self):
+        question = Question(kind="open", points=2, stem=self.question.prompt, rubric=self.question.rubric,
+                            model_answer=self.question.model_answer, interaction=self.question.interaction)
+        for score, first, last in ((1, 0, 0), (1, 2, 1), (1, 1, 9), (1, True, 1), (2, 1, 2), (0, 1, 2)):
+            result = {**self.grade(2), "criteria": [
+                {"score": score, "first": first, "last": last}, {"score": 0, "first": 0, "last": 0},
+            ]}
+            with self.subTest(row=result["criteria"][0]), patch("exams.ai.structured_response", return_value=result):
+                with self.assertRaises(ManualReviewRequired):
+                    grade_open(question, "Can access files.", use_spans=True)
 
     def test_unsafe_prose_is_replaced_without_regrading_or_blocking_retry(self):
         item = self.response()

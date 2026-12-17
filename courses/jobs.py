@@ -1,5 +1,6 @@
 """Check lesson practice and prepare explanations for graded answers."""
 import json
+import logging
 import os
 from types import SimpleNamespace
 
@@ -14,6 +15,8 @@ from exams.grading_queue import retry_fields
 
 from .models import Lesson, LessonAnswer, LessonProgress, LessonQuestion
 from .practice import grade_objective_answer
+
+logger = logging.getLogger(__name__)
 
 
 @transaction.atomic
@@ -48,8 +51,16 @@ def format_open_feedback(feedback, suggestion):
 
 
 def check_answer(answer):
-    job = LessonAnswer.objects.filter(pk=answer.pk, status=answer.status,
-                                      grading_started_at=answer.grading_started_at)
+    if answer.score is not None or answer.status not in (LessonAnswer.Status.PENDING, LessonAnswer.Status.GRADING):
+        return
+    # Recheck ownership before the paid request and in each UPDATE. A teacher or
+    # another worker can finish the same attempt while the model is responding.
+    job = LessonAnswer.objects.filter(
+        pk=answer.pk, status=answer.status, score__isnull=True, grading_started_at=answer.grading_started_at,
+        question_id=answer.question_id, question_revision=answer.question_revision, answer=answer.answer,
+    )
+    if not job.exists():
+        return
     question = answer.question
     answer.score = None
     answer.criteria_scores = []
@@ -79,10 +90,13 @@ def check_answer(answer):
                 stem=question.prompt, rubric=question.marking_rows(), model_answer=question.model_answer,
                 points=question.points, image=None, requires_image=False, interaction=question.interaction,
             )
-            grade = grade_open(exam_question, answer.answer, defer_feedback=True)
+            grade = grade_open(exam_question, answer.answer, defer_feedback=True,
+                               use_spans=bool(answer.grading_failures))
             if grade.get("review_pending"):
                 raise ValidationError("An automatic mark is still needed.")
-        except ValidationError:
+        except ValidationError as exc:
+            logger.warning("Lesson grading retry (%s, previous failures: %d).",
+                           type(exc).__name__, answer.grading_failures or 0)
             job.update(**retry_fields(answer), review_reason="")
             return
         else:
@@ -100,6 +114,9 @@ def check_answer(answer):
                     answer.explanation_status = LessonAnswer.ExplanationStatus.PENDING
     if answer.score is not None and not answer.criteria_scores:
         answer.criteria_scores = [answer.score]
+    if answer.score is not None:
+        current = LessonQuestion.objects.filter(pk=answer.question_id, active=True, revision=answer.question_revision)
+        job = job.filter(question_id__in=current.values("pk"))
     answer.checked_at = timezone.now()
     saved = job.update(grading_retry_at=None, grading_failures=None, status=answer.status,
                        score=answer.score, criteria_scores=answer.criteria_scores,
@@ -162,7 +179,7 @@ def explain_answer(answer):
                           "awarded_marks": answer.criteria_scores,
                           "student_answer": student_answer, "correct_answer": correct_answer}, ensure_ascii=False)
     result = structured_response("lesson_explanation", EXPLANATION_SCHEMA, instructions, content,
-                                 model=os.environ.get("OPENAI_GRADING_MODEL", "gpt-6.1-sol"))
+                                 model=os.environ.get("OPENAI_GRADING_MODEL", "gpt-6.1-sol"), store=False)
     explanation = result.get("explanation", "").strip() if isinstance(result, dict) else ""
     if not explanation or len(explanation) > 4000:
         raise ValidationError("AI did not return a suitable explanation.")

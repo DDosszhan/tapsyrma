@@ -1,19 +1,39 @@
-{% extends "courses/processor/base.html" %}
+{% extends "courses/processor/learner.html" %}
 {% load course_assets course_content %}
+{% block title %}Revision · Processor Fundamentals{% endblock %}
 {% block processor_head %}<link href="{% course_asset 'courses/processor-analytics.css' %}" rel="stylesheet">{% endblock %}
 {% block processor %}
-<main class="proc-evidence">
-  <a href="{% url 'processor_overview' chapter.pk %}">← Processor Fundamentals</a>
-  <header class="proc-head">
-    <div>
-      <h1>Revision</h1>
-      <p>Recall each topic from memory 1, 3 and 7 days after you first earn full marks in Practice.</p>
+<nav class="course-breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'processor_overview' chapter.pk %}">Processor Fundamentals</a>
+  {% include "courses/unit/icon.html" with name="chevron" %} Revision
+</nav>
+<div class="proc-evidence proc-study">
+  <section class="chapter-map" aria-label="Retrieval activities">
+    <header class="map-header">
+      <div>
+        <span class="map-label">{% include "courses/unit/icon.html" with name="reset" %} Chapter 4</span>
+        <h1>Revision</h1>
+        <p class="proc-muted">Recall each topic from memory 1, 3 and 7 days after you first earn full marks in Practice.</p>
+      </div>
+      <a class="proc-btn" href="{% url 'processor_analytics' chapter.pk %}">{% include "courses/unit/icon.html" with name="objectives" %} My progress</a>
+    </header>
+    <div class="revision-ready">
+      {% if due %}
+        <h2>Ready to recall · {{ due_count }}</h2>
+        <p class="proc-muted">These optional activities carry no marks. Save your answer once to compare it with a worked answer.</p>
+        {% for item in due %}
+          {% include 'courses/processor/_revision_prompt.html' %}
+        {% endfor %}
+      {% else %}
+        <h2>{% include "courses/unit/icon.html" with name="summary" %} Nothing due today.</h2>
+        {% if future %}<p class="proc-muted">Next activity on {{ future.0.due_date|date:"l, j F" }}.</p>
+        {% elif not done %}<p class="proc-muted">Earn full marks in a Practice unit to start your schedule.</p>{% endif %}
+      {% endif %}
     </div>
-    <a class="proc-btn secondary" href="{% url 'processor_analytics' chapter.pk %}">My progress</a>
-  </header>
+  </section>
   {% if done %}
     <details class="proc-card evidence-domain"{% if request.GET.review %} open{% endif %}>
-      <summary>Self-review · {{ done|length }}</summary>
+      <summary>Self-review <span>{{ done|length }}</span></summary>
       {% for item in done %}
         <details class="evidence-domain" id="extra-{{ item.id }}"{% if request.GET.review == item.id %} open{% endif %}>
           <summary>
@@ -21,7 +41,7 @@
           </summary>
           <p class="revision-text">{{ item.prompt|portable_inline }}</p>
           <h3>Your answer</h3>
-          <p class="revision-text">{{ item.response }}</p>
+          <p class="revision-text study-response">{{ item.response }}</p>
           <h3>Worked answer</h3>
           <p class="revision-text">{{ item.worked|portable_inline }}</p>
           <p class="revision-text"><strong>Check your reasoning</strong> · {{ item.check|portable_inline }}</p>
@@ -29,17 +49,6 @@
       {% endfor %}
     </details>
   {% endif %}
-  <section class="revision-ready" aria-label="Retrieval activities">
-    <h2>Ready to recall · {{ due_count }}</h2>
-    <p class="proc-muted">These optional activities carry no marks. Save your answer once to compare it with a worked answer.</p>
-    {% for item in due %}
-      {% include 'courses/processor/_revision_prompt.html' %}
-    {% empty %}
-      <div class="proc-card">Nothing due today.
-        {% if future %}Next activity on {{ future.0.due_date|date:"l, j F" }}.{% elif not done %}Finish a Practice unit to start your schedule.{% endif %}
-      </div>
-    {% endfor %}
-  </section>
   {% if future %}
     <details class="proc-card evidence-domain">
       <summary>Upcoming reviews <span>{{ future|length }}</span></summary>
@@ -60,5 +69,5 @@
       {% endfor %}
     </details>
   {% endif %}
-</main>
+</div>
 {% endblock %}
