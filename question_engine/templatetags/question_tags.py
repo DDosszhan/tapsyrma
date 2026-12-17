@@ -170,8 +170,22 @@ def _trace_answer_table(question, header, rows, saved):
 @register.simple_tag(takes_context=True)
 def render_question_stem(context, question, result=False):
     saved = context.get("answers", {}).get(str(question.id), []) if not result else []
-    trace_layout = (question.kind == "open" and
-                    (getattr(question, "interaction", None) or {}).get("response_layout") == TRACE_LAYOUT)
+    interaction = getattr(question, "interaction", None) or {}
+    layout = interaction.get("response_layout") if question.kind == "open" else None
+    trace_layout = layout == TRACE_LAYOUT
+    parts_layout = layout == "open_parts_v1"
+    parts = interaction.get("parts", []) if parts_layout and not result else ()
+    cell_keys = (part["key"] for part in parts if part.get("cell"))
+
+    def render_cell(cell, row_label, column_label):
+        key = next(cell_keys, None) if cell == "___" else None
+        if key is None:
+            return _render_text(cell, question, saved, result)
+        return format_html(
+            '<span class="open-part"><input type="text" name="q_{}_part_{}" value="{}" '
+            'maxlength="500" autocomplete="off" aria-label="{}, {}"></span>',
+            question.id, key, dict_get(saved, key), row_label, column_label)
+
     cloze_class = " cloze-stem" if question.kind in _FILL_IN_STEM and not result else ""
     fixed_class = (" question-stem--fixed" if fixed_width_stem(question.stem)
                    and not any(line.count("|") >= 2 for line in question.stem.splitlines()) else "")
@@ -203,13 +217,13 @@ def render_question_stem(context, question, result=False):
                                     ((_render_text(cell, question, saved, result),) for cell in header))
             body = format_html_join("", "<tr>{}</tr>",
                                     ((format_html_join("", "<td>{}</td>",
-                                        ((_render_text(cell, question, saved, result),) for cell in row)),)
+                                        ((render_cell(cell, row[0], column),) for cell, column in zip(row, header))),)
                                      for row in rows))
             output.append(format_html(
                 '<div class="question-table-scroll{}" role="region" aria-label="Question table" tabindex="0"><table><thead><tr>{}</tr></thead><tbody>{}</tbody></table></div>',
                 cloze_class, head, body))
             output.append(format_html('<p class="question-table-hint">{}</p>', "Scroll sideways to read the table."))
-    if has_table and question.kind == "open" and not result and not trace_layout:
+    if has_table and question.kind == "open" and not result and not trace_layout and not parts_layout:
         output.append(format_html(
             '<p class="muted">{}</p>',
             "Tables above are read-only. Write any table entries in the Your answer box below."))

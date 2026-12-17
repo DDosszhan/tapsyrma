@@ -29,6 +29,7 @@
     {% elif q.interaction.response_layout == 'open_parts_v1' %}
       <div class="open-parts" role="group" aria-label="Answers by part">
         {% for part in q.interaction.parts %}
+          {% if not part.cell %}
           <div class="open-part">
             <label for="q_{{ q.id }}_part_{{ part.key }}">Answer ({{ part.key }})</label>
             {% if part.multiline %}
@@ -37,6 +38,7 @@
               <input id="q_{{ q.id }}_part_{{ part.key }}" type="text" name="q_{{ q.id }}_part_{{ part.key }}" value="{{ saved|dict_get:part.key }}" maxlength="500" autocomplete="off">
             {% endif %}
           </div>
+          {% endif %}
         {% endfor %}
       </div>
     {% else %}

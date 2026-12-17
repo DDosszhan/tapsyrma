@@ -69,6 +69,27 @@ class OpenPartsTests(SimpleTestCase):
         with self.assertRaises(ManualReviewRequired):
             grade_open(self.question, {"a": "10101010", "b": 12})
 
+    def test_table_cells_and_written_answer_keep_partial_work_and_leading_zeros(self):
+        source = {
+            **self.source,
+            "stem": "(a) Complete the table.\n|Step|ACC|\n|---|---|\n|1|___|\n|2|___|\n(b) Explain.",
+            "response_parts": [{"key": "a1", "multiline": False, "cell": True},
+                               {"key": "a2", "multiline": False, "cell": True},
+                               {"key": "b", "multiline": True}],
+        }
+        question = Question(id=42, **normalize_question(source))
+        request = self.factory.post("/", {"q_42_part_a2": "00001111", "q_42_part_b": "A shift."})
+        answer = _read_answers(request, [question])["42"]
+        self.assertEqual(answer, {"a1": "", "a2": "00001111", "b": "A shift."})
+        self.assertEqual(format_parts_answer(answer, question), "(a1) (blank)\n(a2) 00001111\n(b) A shift.")
+        self.assertEqual(_read_answers(self.factory.post("/", {}), [question])["42"], "")
+        for stem in (source["stem"].replace("|2|___|", "|2|10|"),
+                     source["stem"].replace("|---|---|", "|---|XX|"),
+                     source["stem"].replace("|2|___|", "___"),
+                     source["stem"].replace("|2|___|\n(b) Explain.", "(b) Explain.\n|2|___|")):
+            with self.subTest(stem=stem), self.assertRaises(ValidationError):
+                normalize_question({**source, "stem": stem})
+
 
 class StoredOpenPartsTests(TestCase):
     def test_saved_layout_round_trips_through_publication_validation(self):

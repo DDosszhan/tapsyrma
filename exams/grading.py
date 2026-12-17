@@ -3,8 +3,8 @@ from django.utils import timezone
 
 from question_engine import EXAM_STRUCTURED_KINDS, grade_single_choice, grade_structured
 
-from .ai import grade_open
 from .models import Attempt, GradeAppeal, Question
+from .table_grading import grade_open
 
 
 AUTO_REVIEW_REASON = "Automatic grading sent this answer to the teacher."

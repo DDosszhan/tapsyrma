@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 
 from question_engine.interactions import MAX_STRUCTURED_ITEMS
 
+from .part_answers import validate_parts
 from .syllabus import extract_syllabus_text
 
 
@@ -296,14 +297,7 @@ def normalize_question(data, *, reference="Question"):
     if response_layout and (kind != "open" or response_layout not in ("trace_table_v1", "open_parts_v1")):
         raise ValidationError(f"{reference}: unsupported open-answer layout.")
     response_parts = data.get("response_parts") or []
-    if response_layout == "open_parts_v1":
-        if (not isinstance(response_parts, list) or not 2 <= len(response_parts) <= 5
-                or any(not isinstance(part, dict) or set(part) != {"key", "multiline"}
-                       or part["key"] != chr(ord("a") + index)
-                       or type(part["multiline"]) is not bool
-                       for index, part in enumerate(response_parts))):
-            raise ValidationError(f"{reference}: open answer parts must be consecutive (a) through (e).")
-    elif response_parts:
+    if response_parts and response_layout != "open_parts_v1":
         raise ValidationError(f"{reference}: answer parts require the open-parts layout.")
     grading_mode = _text(data.get("grading_mode") or "ai").lower()
     if grading_mode not in ("ai", "manual"):
@@ -313,9 +307,11 @@ def normalize_question(data, *, reference="Question"):
         raise ValidationError(f"{reference}: question text is required.")
     if response_layout == "trace_table_v1":
         _validate_trace_layout(stem, reference)
-    if response_layout == "open_parts_v1" and re.findall(r"(?m)^\(([a-e])\)\s", stem) != [
-            part["key"] for part in response_parts]:
-        raise ValidationError(f"{reference}: question text must contain each labeled answer part in order.")
+    if response_layout == "open_parts_v1":
+        try:
+            validate_parts(response_parts, stem)
+        except ValueError as exc:
+            raise ValidationError(f"{reference}: {exc}") from exc
     subtopic = _text(data.get("subtopic"))
     if len(subtopic) > 200:
         raise ValidationError(f"{reference}: topic is longer than 200 characters.")

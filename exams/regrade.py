@@ -6,10 +6,10 @@ from django.utils import timezone
 
 from question_engine import EXAM_STRUCTURED_KINDS, grade_single_choice, grade_structured
 
-from .ai import grade_open
 from .grading import AUTO_REVIEW_REASON
 from .grading_queue import live_grading_active
 from .models import Attempt, GradeAppeal, Question, RegradeJob
+from .table_grading import grade_open
 
 
 def _decided_questions(attempt):

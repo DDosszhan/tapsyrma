@@ -25,6 +25,8 @@
 .exam-questions .cloze-stem input{width:150px;margin:2px 4px}
 .exam-questions .question-stem--fixed input{width:5ch;padding:4px;text-align:center}
 .exam-questions .question-table-scroll input[type=text]{width:8ch;padding:4px;text-align:center}
+.exam-questions .question-table-scroll .open-part input[type=text]{width:12ch;min-width:12ch}
+.exam-section-heading{color:#124ab3;font-weight:700}
 .exam-questions .trace-answer-table input[type=text]{width:8ch}
 .exam-questions .trace-answer-table select{min-width:90px}
 .exam-questions .trace-answer-table :is(input,select){box-sizing:border-box;min-height:40px}
@@ -122,11 +124,15 @@
 {% if preview %}<div id="answers" class="exam-questions">{% else %}<form id="answers" class="exam-questions live-exam" method="post" action="{% url 'exam_submit' %}" data-result-url="{% url 'exam_result_history' attempt.pk %}" data-save-url="{% url 'exam_save' %}" data-visibility-url="{% url 'exam_visibility' %}">{% csrf_token %}
 <input type="hidden" name="attempt_id" value="{{ attempt.pk }}">
 <input type="hidden" name="answer_version" value="{{ answer_version }}">{% endif %}
-{% for q in questions %}{% question_controls q as widget %}<section class="question" id="question-{{ q.id }}" data-question="{{ q.id }}" data-answer-widget {% if widget.max_choices %}data-max-choices="{{ widget.max_choices }}"{% if widget.require_exact %} data-exact-choices="{{ widget.max_choices }}"{% endif %}{% endif %}{% if widget.repeatable_matching %} data-repeatable-matching="1"{% endif %}{% if q.kind == "open" and q.interaction.response_layout == "trace_table_v1" %} data-trace-answer="1"{% elif q.kind == "open" and q.interaction.response_layout == "open_parts_v1" %} data-open-parts-answer="1"{% endif %} tabindex="-1"><span class="points">{{ q.points }} point{{ q.points|pluralize }}</span>
+{% for q in questions %}{% question_controls q as widget %}<section class="question" id="question-{{ q.id }}" data-question="{{ q.id }}" data-answer-widget {% if widget.max_choices %}data-max-choices="{{ widget.max_choices }}"{% if widget.require_exact %} data-exact-choices="{{ widget.max_choices }}"{% endif %}{% endif %}{% if widget.repeatable_matching %} data-repeatable-matching="1"{% endif %}{% if q.kind == "open" and q.interaction.response_layout == "trace_table_v1" %} data-trace-answer="1"{% elif q.kind == "open" and q.interaction.response_layout == "open_parts_v1" %} data-open-parts-answer="1"{% endif %} tabindex="-1">
+{% if q.portable_data.section_heading %}<p class="exam-section-heading">{{ q.portable_data.section_heading }}</p>{% endif %}
+<span class="points">{{ q.points }} point{{ q.points|pluralize }}</span>
 <h2 {% if q.curriculum_id %}data-curriculum-id="{{ q.curriculum_id }}"{% endif %}>Question {{ forloop.counter }}{% if not preview %}{% include "questions/_report_button.html" with source="exam" question=q number=forloop.counter %}{% endif %}</h2>
 {% if q.curriculum_id %}<p class="muted">{{ q.subtopic }}</p>{% endif %}
-{% render_question_stem q %}
+{% render_question_stem q as rendered_stem %}
+{% if not q.portable_data.image_before %}{{ rendered_stem }}{% endif %}
 {% if q.image %}<img class="question-image" src="{% url 'exam_question_image' q.id %}" alt="Diagram for question {{ forloop.counter }}"><details class="diagram-detail"><summary>View larger diagram</summary><p class="muted">Scroll sideways to inspect the diagram.</p><div class="diagram-pan"><img src="{% url 'exam_question_image' q.id %}" alt="Enlarged diagram for question {{ forloop.counter }}"></div></details>{% endif %}
+{% if q.portable_data.image_before %}{{ rendered_stem }}{% endif %}
 {% include "questions/_answer_fields.html" %}
 </section>{% endfor %}
 <div class="exam-actions">{% if preview %}<p class="muted">Preview only. Your answers stay on this page.</p>{% endif %}
